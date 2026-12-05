@@ -47,7 +47,9 @@ r.post('/api/batches', requireRole('MAKER'), wrap(async (req, res) => {
   const recs = req.body.records || [];
   const headers = fileio.KEYS;
   const parsed = { headers, rows: recs.map(x => Object.fromEntries(headers.map(h => [h, String(x[h] ?? '').trim()]))) };
+  // Same two steps as the portal (Uploaded, then validated), run one after the other for API clients.
   const b = await svc.createBatch(req.user, { ...req.body, controlTotals: req.body.controlTotals, parsed, fileName: 'api' });
+  await svc.validateUploaded(req.user, b.id);
   res.status(201).json(await svc.getBatch(b.id));
 }));
 
@@ -70,6 +72,10 @@ r.get('/batches/:id', agencyUser, wrap(async (req, res) => {
 r.get('/batches/:id/records', agencyUser, wrap(async (req, res) => {
   await svc.getBatch(req.params.id, req.user);
   res.json(await rep.records(req.params.id));
+}));
+// G2P-05: validate an uploaded batch (moves it to Validated, or Validation errors with each row's reason).
+r.post('/batches/:id/validate', requireRole('MAKER'), wrap(async (req, res) => {
+  await svc.validateUploaded(req.user, req.params.id); res.json(await svc.getBatch(req.params.id));
 }));
 r.post('/batches/:id/exclude-invalid', requireRole('MAKER'), wrap(async (req, res) => {
   await svc.excludeInvalid(req.user, req.params.id); res.json(await svc.getBatch(req.params.id));

@@ -48,9 +48,10 @@ async function lookupParty({ idType, idValue, subIdValue }) {
 // ---------- Liquidity ----------
 async function getLiquidity(fspId, currency) {
   const { rows } = await db.query('SELECT * FROM mock_position WHERE fsp_id=$1 AND currency=$2', [fspId, currency]);
-  if (!rows[0]) return { ndc: '0.00', position: '0.00', available: '0.00' };
+  const source = 'Simulated switch: net debit cap minus current position';
+  if (!rows[0]) return { ndc: '0.00', position: '0.00', available: '0.00', source };
   const { ndc, position } = rows[0];
-  return { ndc: fmt(ndc), position: fmt(position), available: fmt(D(ndc).minus(position)) };
+  return { ndc: fmt(ndc), position: fmt(position), available: fmt(D(ndc).minus(position)), source };
 }
 
 // Prepare + commit one transfer at the switch: checks payer NDC, moves positions, records it in the open window.
@@ -150,6 +151,12 @@ async function transfer({ payerFsp, payer, payee: to, amount, currency, note, ex
   const { rows: pb } = payer?.idType === 'MSISDN'
     ? await db.query("SELECT behaviour FROM mock_party WHERE id_type='MSISDN' AND id_value=$1", [payer.idValue])
     : { rows: [] };
+  // Practice only: a wallet the simulated switch stops with no reason code, like Pivotal's ABORTED with no error.
+  if (pb[0]?.behaviour === 'HUB_ABORT') {
+    await recordAborted({ transferId, payerFsp, payeeFsp: party.fspId, payeeId: to.idSubValue || to.idValue, amount, currency, note, errorCode: 'APP-HUB-ABORTED' });
+    if (isAgency) await payee().transferAborted({ transferId });
+    return { status: 'FAILED', transferId, errorCode: 'APP-HUB-ABORTED', errorDescription: 'APP-HUB-ABORTED: the switch stopped the transfer without a reason code' };
+  }
   if (pb[0]?.behaviour === 'TIMEOUT') {
     await recordAborted({ transferId, payerFsp, payeeFsp: party.fspId, payeeId: to.idSubValue || to.idValue, amount, currency, note, errorCode: '3303' });
     if (isAgency) await payee().transferAborted({ transferId });

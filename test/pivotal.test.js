@@ -117,6 +117,8 @@ pivotal.put('/secured/sendmoney/:id', async (req, res) => {
   }
   if (req.body.acceptQuote) {
     if (t.body.from.idValue === '231555000002') { t.state = 'ABORTED'; return fail(res, 500, '4001', 'Payer FSP insufficient liquidity'); }
+    // Like the live hub on 5 December: the transfer is stopped and no reason code is given.
+    if (t.body.from.idValue === '231555000004') { t.state = 'ABORTED'; return res.json({ transferId: t.id, currentState: 'ABORTED' }); }
     if (t.party.fspId === 'agency-dfsp') {
       t.state = 'COMPLETED';  // committed at the switch, then the payee connector credits the backend
       await backend('agency-dfsp', 'credit_amount', null, { mobile: t.body.to.idValue, amount: Number(t.body.amount), mojaloopTransferId: t.id });
@@ -169,6 +171,14 @@ async function login(username) {
   return agent;
 }
 const ok = (r, code = 200) => { assert.equal(r.status, code, r.text); return r.body; };
+// G2P-05: an upload creates the batch with status UPLOADED; validation is a separate step.
+const thenValidate = async (agent, req) => {
+  const res = await req;
+  if (res.status !== 201) return res;   // a refused upload (for example a mapping request) is passed back as is
+  const up = res.body;
+  assert.equal(up.status, 'UPLOADED');
+  return { status: 201, text: '', body: ok(await agent.post(`/api/g2p/batches/${up.id}/validate`)) };
+};
 
 test('connector: mode, ULID and UUID conversion, wire formats', () => {
   assert.equal(ml.mode, 'pivotal');
@@ -189,8 +199,8 @@ test('G2P through Pivotal: signed sendmoney per record, DFSP check, unregistered
     '3,Fatu Sirleaf,EMP-3,MSISDN,231770000003,bank-b,25.00,USD,November 2026 salary',
     '4,Not Registered,EMP-4,MSISDN,231770000099,wallet-a,10.00,USD,November 2026 salary',
     '5,Musu Kamara,EMP-5,MSISDN,231880000004,bank-b,75.25,USD,November 2026 salary'].join('\n');
-  const b = ok(await maker.post('/api/g2p/batches').attach('file', Buffer.from(csv), 'payroll.csv')
-    .field('programme', 'Teachers').field('period', '2026-11').field('controlCount', '5').field('controlTotalUSD', '260.75'), 201);
+  const b = ok(await thenValidate(maker, maker.post('/api/g2p/batches').attach('file', Buffer.from(csv), 'payroll.csv')
+    .field('programme', 'Teachers').field('period', '2026-11').field('controlCount', '5').field('controlTotalUSD', '260.75')), 201);
   assert.equal(b.status, 'VALIDATED', JSON.stringify(b.validation_summary));
   ok(await maker.post(`/api/g2p/batches/${b.id}/submit`));
   ok(await checker.post(`/api/g2p/batches/${b.id}/approve`));
@@ -226,11 +236,15 @@ test('G2P through Pivotal: signed sendmoney per record, DFSP check, unregistered
 test('G2P-09 funds check uses PIVOTAL_FUNDS when the hub admin API is not available', async () => {
   const maker = await login('mof.maker');
   const checker = await login('mof.checker');
-  const big = ok(await maker.post('/api/g2p/batches').attach('file', fs.readFileSync(path.join(ROOT, 'data/pension-arrears-OVER-LIMIT.csv')), 'big.csv')
-    .field('programme', 'Pension arrears').field('period', '2026-11').field('controlCount', '10').field('controlTotalUSD', '25000.00'), 201);
+  const big = ok(await thenValidate(maker, maker.post('/api/g2p/batches').attach('file', fs.readFileSync(path.join(ROOT, 'data/pension-arrears-OVER-LIMIT.csv')), 'big.csv')
+    .field('programme', 'Pension arrears').field('period', '2026-11').field('controlCount', '10').field('controlTotalUSD', '25000.00')), 201);
   ok(await maker.post(`/api/g2p/batches/${big.id}/submit`));
   const r = ok(await checker.post(`/api/g2p/batches/${big.id}/approve`));
   assert.equal(r.status, 'HELD_INSUFFICIENT_FUNDS');
+  // The approval screen says where the available figure comes from.
+  const fc = ok(await checker.get(`/api/g2p/batches/${big.id}/funds`));
+  assert.match(fc.lines[0].source, /PIVOTAL_FUNDS_USD setting .*Operation Portal: net debit cap minus current position/);
+  assert.equal(fc.ok, false);
 });
 
 test('P2G through Pivotal: lookup, pay, receipt and split; then every exception', async () => {
@@ -285,11 +299,12 @@ test('RS-04 official test set runs through the split engine line by line', async
     'By service,2500.00,,,,,,,,,375.00,100.00,2025.00,10.00,20.25,1994.75,DL-FEE',
     'Wrong on purpose,48.75,percent,10,percent,2,percent,0.5,flat,0.50,4.87,,,,,,'].join('\n');
   const d = ok(await rev.post('/api/p2g/split-test').send({ csv }));
-  assert.equal(d.summary.total, 5);
+  const n0 = example.length - 1;   // rows in the example file (worked examples 1 and 2, customs treasury only, rounding)
+  assert.equal(d.summary.total, n0 + 2);
   assert.equal(d.summary.unbalanced, 0);
-  assert.equal(d.rows[0].result, 'Match'); assert.equal(d.rows[1].result, 'Match'); assert.equal(d.rows[2].result, 'Match');
-  assert.equal(d.rows[3].result, 'Match', JSON.stringify(d.rows[3]));
-  assert.equal(d.rows[4].result, 'Mismatch: A');
+  for (let i = 0; i <= n0; i++) assert.equal(d.rows[i].result, 'Match', JSON.stringify(d.rows[i]));   // example rows and the DL-FEE row
+  assert.equal(d.rows[n0 + 1].result, 'Mismatch: A');
+  assert.match(d.csv, /Customs USD 120.00/);
   assert.match(d.csv, /Worked example 1/);
   const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int n FROM split_record');
   assert.equal(n, 2, 'only the two real payments have split records: the test set stores nothing');
@@ -354,4 +369,48 @@ test('payer DFSP on paid references: from the connector, from our citizen app, e
 test('every call to Pivotal carried a valid signature', () => {
   assert.deepEqual(stats.rejected, []);
   assert.ok(stats.verified > 15);
+});
+
+test('P2G-E4 the switch stops a transfer with no reason code: plain message, nothing blamed on the payee, never paid, no split', async () => {
+  const rev = await login('lra.revenue');
+  const dl = ok(await rev.get('/api/p2g/services')).find(s => s.payment_type === 'DOMESTIC' && s.fee_mode === 'FIXED');
+  const ref = ok(await rev.post('/api/p2g/obligations').send({ serviceId: dl.id, taxpayerName: 'Hub Abort Test', reference: 'LRA-D-ABRT1' }), 201).reference;
+  const { rows: [{ n: splitsBefore }] } = await db.query('SELECT COUNT(*)::int n FROM split_record');
+  const r = await request(app).post('/api/citizen/pay').send({ msisdn: '231555000004', alias: 'LRA-DOM', reference: ref, amount: dl.fixed_amount, currency: dl.currency });
+  assert.equal(r.status, 422);
+  assert.equal(r.body.appCode, 'APP-HUB-ABORTED');
+  assert.equal(r.body.message, 'The payment network did not accept this payment (for example, a limit was reached).');
+  assert.doesNotMatch(r.body.message, /receiving bank|wallet/);
+  // Pivotal does not tell the agency about a stopped transfer: the quote hold (5 minutes) lapses and the sweeper
+  // puts the reference back to Unpaid. It is never Paid.
+  const { rows: [o] } = await db.query("SELECT status, reserved_until > now() + interval '6 minutes' AS too_long FROM payment_obligation WHERE reference=$1", [ref]);
+  assert.ok(['UNPAID', 'RESERVED'].includes(o.status), o.status);
+  assert.ok(!o.too_long, 'the hold lapses within the reservation time');
+  const { rows: [{ n: splitsAfter }] } = await db.query('SELECT COUNT(*)::int n FROM split_record');
+  assert.equal(splitsAfter, splitsBefore);
+});
+
+test('CR-03 a failed citizen payment keeps the switch answer in the audit log (code, message, raw body)', async () => {
+  const rev = await login('lra.revenue');
+  const dl = ok(await rev.get('/api/p2g/services')).find(s => s.payment_type === 'DOMESTIC' && s.fee_mode === 'FIXED');
+  const ref = ok(await rev.post('/api/p2g/obligations').send({ serviceId: dl.id, taxpayerName: 'Audit Test', reference: 'LRA-D-AUDT1' }), 201).reference;
+  // The stand-in answers HTTP 500 { statusCode 4001, message ... } for this wallet when the quote is accepted
+  const r = await request(app).post('/api/citizen/pay').send({ msisdn: '231555000002', alias: 'LRA-DOM', reference: ref, amount: dl.fixed_amount, currency: dl.currency });
+  assert.equal(r.status, 422);
+  const { rows } = await db.query("SELECT actor, details FROM audit_log WHERE action='CITIZEN_PAYMENT_FAILED' AND entity_id=$1", [ref]);
+  assert.equal(rows.length, 1);
+  const d = rows[0].details;
+  assert.equal(d.errorCode, '4001');
+  assert.match(d.errorDescription, /insufficient liquidity/);
+  assert.equal(d.payer, '****0002');
+  assert.equal(d.switchAnswer.httpStatus, 500);
+  assert.match(d.switchAnswer.call, /^PUT \/secured\/sendmoney\//);
+  assert.deepEqual(d.switchAnswer.body, { statusCode: '4001', message: 'Payer FSP insufficient liquidity',
+    localeMessage: 'Payer FSP insufficient liquidity', detailedDescription: 'Payer FSP insufficient liquidity' });
+  assert.ok(d.pivotalId, 'the Pivotal transfer id is kept so it can be looked up in the hub');
+  // The no-reason case keeps the transfer state Pivotal reported
+  const { rows: [ab] } = await db.query("SELECT details FROM audit_log WHERE action='CITIZEN_PAYMENT_FAILED' AND entity_id='LRA-D-ABRT1'");
+  assert.equal(ab.details.errorCode, 'APP-HUB-ABORTED');
+  assert.equal(ab.details.switchAnswer.body.currentState, 'ABORTED');
+  assert.doesNotMatch(JSON.stringify(rows[0].details), /BEGIN|PRIVATE|signature/i);
 });

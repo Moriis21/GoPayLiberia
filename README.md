@@ -155,7 +155,7 @@ Sign in with each account in this order. Every account uses the same password (y
 
 **2. Pay people: G2P (5 minutes)**
 
-1. Log out and sign in as `mof.maker`. Open **New payment batch** and upload `data/payroll-nov-2026-BAD.csv` from this folder. The portal lists every bad row with its row number and the reason.
+1. Log out and sign in as `mof.maker`. Open **New payment batch** and upload `data/payroll-nov-2026-BAD.csv` from this folder. The batch opens with status **Uploaded** (stored, not checked yet). Select **Validate file**: the portal lists every bad row with its row number and the reason.
 2. Upload `data/payroll-nov-2026-corrected.csv` instead (control count 16, USD 2390.50) and submit it.
 3. Log out and sign in as `mof.checker`. Open **Waiting for approval**, open the batch and approve it. Watch **Progress: X of Y records processed**.
 4. Open the batch tabs: per record status, **Notifications** (the SMS each person received), **Reconciliation**, the settlement summary and the audit trail. Four rows fail on purpose: one unregistered number, one rejected by the wallet, one timeout, and one held at a different DFSP from the file.
@@ -191,10 +191,32 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 | P2G | Customs duty USD 48.75, LRA-C-0001 (Kpoto Trading Inc.), from Sapo Wallet as wallet5 | `01M93HRTH9VZ9AE2FGFGEP30A1` | Live P2G Hub Customs Transfer.png, Live P2G Customs Split.png, Live P2G Customs Receipt.png |
 | P2G | Driver's licence fee LRD 2,500.00, LRA-D-0001 (Emmanuel Johnson), from Sapo Wallet as wallet5 | `01M93HT80X8JXGHWJVT86EXNCS` | Live P2G Hub Licence Transfer.png, Live P2G Licence Split.png, Live P2G Licence Receipt.png |
 
-- Both P2G splits match the worked examples in brief section 5.4 to the cent. Customs USD 48.75: agency 4.88, partner 0.98, hub fee 0.21, DFSP fee 0.50, treasury 42.18. Licence LRD 2,500.00: agency 375.00, partner 100.00, hub fee 10.00, DFSP fee 20.25, treasury 1,994.75.
+- Both P2G splits match the worked examples in brief section 5.4 to the cent. Customs USD 48.75: agency 4.88, partner 0.98, hub fee 0.21, DFSP fee 0.50, treasury 42.18. Licence LRD 2,500.00: agency 375.00, partner 100.00, hub fee 10.00, DFSP fee 20.25, treasury 1,994.75. LRA-C-0001 was split under customs rule version 1, before the mentors' correction below. That split record is kept as it is (split records are never changed).
 - For each P2G payment the hub called our agency connector three times (find_user_quote, calculate_fee, credit_amount) through a public ngrok address, all answered 200. The payer DFSP (wallet5) is recorded on the reference and in the split.
 - Exception checks on the live hub, each refused before any transfer, with no new transfer in the hub and the reference left unpaid: unknown reference LRA-C-9999 (P2G-E1), already paid LRA-D-EB0624 (P2G-E2), wrong amount 2,499.00 on LRA-D-0002 (P2G-E3), and a domestic reference under Customs (P2G-04). Screens: Live P2G Exception Unknown Reference.png, Already Paid, Wrong Amount, Wrong Type.
 - Hub positions after the live runs: team5 LRD +2,497.00 and USD +48.75, wallet5 the exact opposite (Live P2G Hub Positions After.png). The GoPay collections dashboard balances (Live P2G Dashboard.png).
+
+**Mentors' correction: customs goes 100% to the treasury (5 December 2026, evening)**
+- The revenue split applies only to domestic payments. A customs payment goes 100% to the government treasury: A 0, B 0, hub fee 0, DFSP fee 0, so N = G.
+- Rules stay configurable. Customs got rule version 2, **Treasury only (100%)**, effective 22:14:00 UTC on the live app (and on the practice app). Version 1 stays in the history and still explains LRA-C-0001 (RS-07: a new version applies only to payments committed after it). Screens: Rule Versions Customs.png, P2G Customs Rule Treasury Only.png, P2G Services After Customs Correction.png.
+- Worked example 1 (USD 48.75: A 10%, B 2%, hub 0.5%, DFSP flat 0.50, N 42.18) is now a **domestic** example. The Business registration fee (BIZ-REG, domestic, USD, variable amount) uses it as rule version 1.
+- New rule versions can start from a ready-made rule: **Treasury only (100%)**, **Worked example 1** or **Worked example 2**. A preset only fills in the form; every value stays editable and is saved as an ordinary new version.
+- The split test set (`data/split test set example.csv`) now has worked example 1 as domestic, worked example 2, a customs USD 120.00 treasury-only row and the rounding row. All rows Match on both apps (P2G Split Test Set Customs Correction.png).
+- A fresh install (`scripts/seed.js`) still starts customs with worked example 1 as version 1, so the demo can replay the history. Add version 2 with the ready-made **Treasury only (100%)** rule (Services and split rules → CUS-DUTY), as was done on both demo databases.
+
+**Exception tests on the live hub (5 December 2026, evening)**
+
+| Test | What happened | Evidence |
+| --- | --- | --- |
+| G2P-E1 invalid number | Batch #4 "Live exception invalid number", approved 22:01:08 UTC. Row 1 (wallet5 89898989, LRD 1.00) paid; row 2 (70000001) failed at the hub lookup with code 3204, party not found. Batch PARTIALLY_COMPLETED | Live G2P Exception Invalid Number.png |
+| G2P-E2 not enough funds | Batch #5 "Live exception insufficient funds", LRD 1,000,001.00, approved 22:01:43 UTC. Held before any transfer: needs 1,000,001.00, available 999,995.00, short by 6.00. **Do not press "Re-check funds and run" on batch #5** | Live G2P Exception Insufficient Funds.png |
+| G2P-E3 | Not run. Waiting on the mentors | |
+| P2G-E4 at the wallet | A citizen with too little money (practice app) is refused in the wallet before any transfer (APP-INSUFFICIENT-BALANCE) | P2G Exception Insufficient Funds Wallet.png |
+| P2G-E4 on the live hub | LRD 5,000,000.00 attempt at 22:19 UTC refused by Pivotal (code 5000, before the agency was asked for the fee); a USD 48.75 attempt at 22:23 UTC was refused the same way, so the cap is not proven as the reason. No transfer was recorded in the hub ledger (checked in the Operation Portal transfer list). The reference was then cancelled | Live P2G Exception Insufficient Funds.png |
+| Live P2G after the correction | BIZ-REG USD 48.75 (LRA-D-2203E2) tried once more at 23:09:20 UTC: Pivotal answered HTTP 500, code 5000, with an inner code 3000 "Something went wrong" (Pivotal transfer 01M947G532H4WBWP9SZX9FYKQ0). The hub found the bill but never asked our connector for the fee. Nothing paid, reference unpaid. The customs USD 10.00 payment (LRA-C-125158) was not tried. Reported to the mentors | Live P2G Retry A Result.png |
+
+- When Pivotal stops a transfer and gives no reason code, the wallet now says "The payment network did not accept this payment (for example, a limit was reached). You have not been charged. Your reference is still unpaid." with support code APP-HUB-ABORTED, without blaming the receiving bank or wallet. Practice wallet Kebeh Tarr (231555000004) shows it (P2G Exception Hub Stopped Practice.png).
+- Every failed citizen payment is now written to the audit log (CITIZEN_PAYMENT_FAILED) with Pivotal's full answer: which call, the HTTP status, the body, and the Pivotal transfer ID. The payer number is masked.
 
 **Built Sapo Wallet, the citizen payment app**
 - A fictional mobile wallet that stands in for the citizen's own DFSP app (`/citizen`): choose the agency and payment type, enter the reference, check the bill and pay, then keep or print the receipt. Phone frame on a laptop, large touch targets, readable on small screens.
@@ -219,8 +241,15 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 - Cleaner pages: search and filters on every list, forms in a side panel, no filler text.
 - Distinct cards for fees and the treasury share on the dashboard.
 
+**Matched the brief more closely**
+- G2P-05: an uploaded file now creates the batch with status Uploaded. The maker then selects Validate file. API clients still validate in the same call.
+- G2P-09: the approval screen shows the paying account and where each figure comes from (hub net debit cap, or `PIVOTAL_FUNDS_<CURRENCY>`).
+- RS-B2: a printable payment notice with a QR code (`GOPAY:<agency alias>:<reference>`), also shown in the portal reference window (Open payment notice). In Sapo Wallet, Scan QR reads it with the camera, or from a photo, and fills in the agency, payment type and reference. Screens: P2G Payment Notice QR Mobile.png, P2G Reference QR Portal.png, Citizen Wallet QR Filled.png, Citizen Wallet QR Confirm.png, Citizen Wallet QR Not GoPay.png.
+- An unpaid reference can be cancelled (with a reason) in the portal. A cancelled reference is refused at lookup and at payment (APP-REF-CANCELLED).
+
 **Checked it**
-- 35 automated tests pass: the original 26 plus the Pivotal, test set, change password, payer DFSP and refusal reason tests.
+- 41 automated tests pass: the original 26 plus the Pivotal, test set, change password, payer DFSP, refusal reason, Uploaded status, QR notice with cancelled reference, customs treasury-only (unit and RS-07), hub stopped transfer (APP-HUB-ABORTED) and failed payment audit tests.
+- QR check at 390 px on the simulated switch: camera scan (fake camera showing the printed notice) and photo both fill in the reference; a QR that is not a GoPay notice is refused; nothing is paid until the citizen confirms.
 - The demo steps D-01 to D-09 all pass on the simulated switch.
 
 ## What is still open
@@ -228,10 +257,11 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 | Item | Waiting on |
 | --- | --- |
 | Agency alias registered in the hub's account lookup (P2G-01). Live payments are directed to the agency's DFSP instead | The trainers: confirm that directed lookup is acceptable |
-| P2G-E4 on the live hub (citizen with too little money, or a failed transfer). Covered by tests on the simulated switch | A wallet5 test number with a low balance |
+| Live citizen payments refused by Pivotal since the evening of 5 December (HTTP 500, code 5000, inner 3000 "Something went wrong", before our connector is asked for the fee). The 16:49 payments worked and our requests have not changed | The mentors: check the quote step for team5 (transfer 01M947G532H4WBWP9SZX9FYKQ0) |
+| G2P-E3 on the live hub | The mentors |
+| Customs USD 10.00 under treasury-only rule version 2 on the live hub (LRA-C-125158, unpaid) | The fix above |
 | Refusal reasons for wallets at other DFSPs. Only our own Sapo Wallet can show the agency's reason; the hub passes on a timeout | A hub change, outside our app |
 | Settlement report from the hub | Access to the hub reporting API, if teams get it |
-| QR code on the payment notice (RS-B2) | Not built yet |
 | Slides, problem statement, adoption plan, backup video, rehearsal | The team |
 
 ## Demo script (D-01 to D-09)
@@ -239,11 +269,11 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 | Step | Do this | Files and values |
 | --- | --- | --- |
 | D-01 | As `admin`: Agencies → register (payer DFSP `gov-payer-dfsp`, funding account `MOF-PAYROLL`), then Users → add a maker and a checker | |
-| D-02 | As the maker: New payment batch → upload the bad file. 7 rows are flagged with the row number and reason. Then upload the corrected file | Bad file: `data/payroll-nov-2026-BAD.csv`, control count 16, USD 1863.75. Corrected: `data/payroll-nov-2026-corrected.csv`, 16, USD 2390.50 |
+| D-02 | As the maker: New payment batch → upload the bad file (status Uploaded) → Validate file. 7 rows are flagged with the row number and reason. Then upload the corrected file | Bad file: `data/payroll-nov-2026-BAD.csv`, control count 16, USD 1863.75. Corrected: `data/payroll-nov-2026-corrected.csv`, 16, USD 2390.50 |
 | D-03 | Maker submits; the checker approves. Show the dashboard and the Notifications tab. Upload the over-limit file, approve it, and it is held | `data/pension-arrears-OVER-LIMIT.csv`, 10, USD 25000.00 |
 | D-04 | Disbursement report (CSV/PDF), Reconciliation tab, Settlement summary, Audit trail. Export the failed records, fix the unregistered number, and resubmit as a linked batch (Original batch = the first batch's ID) | |
-| D-05 | As `lra.revenue`: Services and split rules. Aliases, services, and both rules from section 5.4 (already seeded by `--demo`) | |
-| D-06 | Open `/citizen` on a phone. Pay `LRA-D-0001` (domestic, LRD 2,500.00) and `LRA-C-0001` (customs, USD 48.75). Show the receipts, then Reports → split report | Expected splits match the brief exactly |
+| D-05 | As `lra.revenue`: Services and split rules. Aliases, services, and both rules from section 5.4 (already seeded by `--demo`). Add customs version 2 with the ready-made **Treasury only (100%)** rule (mentors' correction) | |
+| D-06 | Open `/citizen` on a phone. Pay `LRA-D-0001` (domestic, LRD 2,500.00) and `LRA-C-0001` (customs, USD 48.75). Show the receipts, then Reports → split report | Licence matches worked example 2. Customs under version 2: N = G = 48.75, everything else 0 (under version 1 it matches worked example 1) |
 | D-07 | Exceptions: unknown reference, paying a reference twice, the test-only changed amount, wallet `231555000002` (no funds). Then save a new rule version and pay `LRA-D-0002` to show v2 applied | |
 | D-08 | Reports → split, distribution, reconciliation; Dashboard. "Demo: seed a mismatch" shows RS-B3 flagging. Reports → Test set (RS-04) runs the judges' official test set line by line | `data/split test set example.csv` |
 | D-09 | Bonus items: IFMIS mapping (`data/ifmis-export-nov-2026.csv`, 6 rows, USD 1395.00), scheduling, the API, distribution, 5k throughput | See `docs/requirements-checklist.md` |
@@ -274,6 +304,14 @@ The hackathon hub is reached through Pivotal, not through SDK scheme adapters. P
 - Pivotal has no bulk call, so G2P sends one payment per record with `G2P_CONCURRENCY` running at once.
 
 **Reconciliation without hub admin access.** If `HUB_REPORTING_URL` and `HUB_CENTRAL_SETTLEMENT_URL` are set, the hub's own reports are used. If not, every transfer the app sent or received is kept in the `pivotal_transfer` table and its final state and amount are confirmed with the switch through `GET /secured/transferStatus`. The settlement summary then uses one window named `PIVOTAL`. The funds check (G2P-09) uses the hub's net debit cap when `HUB_CENTRAL_LEDGER_ADMIN_URL` is set, and `PIVOTAL_FUNDS_<CURRENCY>` minus what the app has already sent when it is not.
+
+**Setting the funds figure for G2P-09 (live).** The Pivotal API gives the app no balance or net debit cap, so the funds check uses `PIVOTAL_FUNDS_<CURRENCY>` from `.env.live`, and the approval screen says so next to the figure. To set it:
+1. Sign in to the hub Operation Portal and open **Participant → Positions** (or **DFSP Financial Positions**). Find the paying DFSP (for us `team5`) and the currency.
+2. Work out **net debit cap minus current position**, for example NDC 1,000,000.00 and position 2,500.00 gives 997,500.00.
+3. Put that figure in `.env.live` as `PIVOTAL_FUNDS_LRD=997500.00` (one line per currency). Optionally add `PIVOTAL_FUNDS_AT=2026-12-05T18:00:00Z`, the time you read it: GoPay then takes off only what it sends after that time.
+4. Restart the live app. The batch approval screen shows "Where the LRD figure comes from" with these values.
+
+Refresh the figure whenever money moves outside GoPay (another app, or a trainer changing the cap).
 
 **Set up, one step at a time**
 
@@ -374,7 +412,7 @@ test/                      unit and end-to-end tests
 
 ## Known limits (hackathon scope)
 
-- RS-B2 (a QR code on the payment notice) is not built.
+- RS-B2: the live camera needs a secure (https) address or localhost. On a plain http address the wallet offers a photo of the QR or typing the reference instead.
 - Sapo Wallet, the citizen app, is a payer DFSP simulator: it has no login of its own and lets you pick a demo wallet.
 - Refusal reasons (CR-03): In this demo the citizen wallet simulator and the agency backend are the same app, so the wallet can show the agency's refusal reason. The hub does not forward that reason, so a wallet at another DFSP would see a general 'payment not completed, no money taken' message.
 - There is no rate limiting or MFA, and sessions are a 12-hour JWT cookie. Fine for the sandbox, not for production.

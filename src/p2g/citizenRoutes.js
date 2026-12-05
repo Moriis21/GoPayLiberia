@@ -7,6 +7,7 @@ const ml = require('../mojaloop');
 const { expectPayer, forgetExpectedPayer, refusalSince } = require('./payeeBackend');
 const config = require('../config');
 const { HttpError, plainMessage } = require('../errors');
+const { audit } = require('../audit');
 const { isValidAmount, fmt } = require('../money');
 
 const r = express.Router();
@@ -73,7 +74,14 @@ r.post('/pay', wrap(async (req, res) => {
   const t = await ml.transfer({ payerFsp: acct.fspId, payer: { idType: 'MSISDN', idValue: msisdn },
     payee: { idType: 'BUSINESS', idValue: alias, idSubValue: ref }, amount: fmt(amount), currency,
     note: `Government payment ${ref}`, extensions: { paymentReference: ref, paymentType: paymentType || '' } });
-  if (t.status !== 'COMMITTED') forgetExpectedPayer(ref);
+  if (t.status !== 'COMMITTED') {
+    forgetExpectedPayer(ref);
+    // Keep the switch's own answer: the screen shows a plain message, support needs the original (CR-03).
+    await audit('citizen', 'CITIZEN_PAYMENT_FAILED', 'payment', ref, {
+      alias, amount: fmt(amount), currency, payerFsp: acct.fspId, payer: `****${String(msisdn).slice(-4)}`,
+      transferId: t.transferId || null, pivotalId: t.pivotalId || null, errorCode: t.errorCode || null,
+      errorDescription: t.errorDescription || null, switchAnswer: t.switchAnswer || null }).catch(() => {});
+  }
   if (t.status !== 'COMMITTED') return res.status(422).json({ ok: false, transferId: t.transferId, ...explain(withPayeeReason(t, alias, ref, since), false) });
   // In sdk mode the payee's commit notification may arrive a moment later: wait briefly for the receipt.
   let receipt;

@@ -1,4 +1,5 @@
 id,amount,agency_type,agency_value,partner_type,partner_value,hub_type,hub_value,dfsp_type,dfsp_value,expected_a,expected_b,expected_c,expected_hub,expected_dfsp,expected_n
-Worked example 1,48.75,percent,10,percent,2,percent,0.5,flat,0.50,4.88,0.98,42.89,0.21,0.50,42.18
-Worked example 2,2500.00,percent,15,flat,100.00,flat,10.00,percent,1,375.00,100.00,2025.00,10.00,20.25,1994.75
+Worked example 1 (domestic USD),48.75,percent,10,percent,2,percent,0.5,flat,0.50,4.88,0.98,42.89,0.21,0.50,42.18
+Worked example 2 (domestic LRD),2500.00,percent,15,flat,100.00,flat,10.00,percent,1,375.00,100.00,2025.00,10.00,20.25,1994.75
+Customs USD 120.00 (treasury only),120.00,percent,0,percent,0,percent,0,percent,0,0.00,0.00,120.00,0.00,0.00,120.00
 Rounding check,0.10,percent,10,percent,2,percent,0.5,flat,0.01,0.01,0.00,0.09,0.00,0.01,0.08

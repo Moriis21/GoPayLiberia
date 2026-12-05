@@ -1,0 +1,6 @@
+actor,action,details,at
+mof.maker,UPLOADED,"{""rows"":1,""fileName"":""live exception insufficient funds.csv""}",2026-12-05T22:01:34.098Z
+mof.maker,VALIDATED,"{""status"":""VALIDATED"",""errorCount"":0,""fileErrors"":[],""validCount"":1}",2026-12-05T22:01:34.603Z
+mof.maker,SUBMITTED,,2026-12-05T22:01:34.639Z
+mof.checker,APPROVED,,2026-12-05T22:01:43.303Z
+system,HELD_INSUFFICIENT_FUNDS,"{""ok"":false,""lines"":[{""ndc"":""1000000.00"",""source"":""PIVOTAL_FUNDS_LRD setting (1000000.00, copied from the hub Operation Portal: net debit cap minus current position), minus 5.00 GoPay has sent from this app. No hub API gives this figure to the app"",""currency"":""LRD"",""position"":""5.00"",""required"":""1000001.00"",""available"":""999995.00"",""payerDfsp"":""team5"",""shortfall"":""6.00""}]}",2026-12-05T22:01:43.315Z

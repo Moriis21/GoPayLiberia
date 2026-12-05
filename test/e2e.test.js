@@ -36,6 +36,14 @@ async function login(username) {
 const ok = (r, code = 200) => { assert.equal(r.status, code, r.text); return r.body; };
 
 const S = {};
+// G2P-05: an upload creates the batch with status UPLOADED; validation is a separate step.
+const thenValidate = async (agent, req) => {
+  const res = await req;
+  if (res.status !== 201) return res;   // a refused upload (for example a mapping request) is passed back as is
+  const up = res.body;
+  assert.equal(up.status, 'UPLOADED');
+  return { status: 201, text: '', body: ok(await agent.post(`/api/g2p/batches/${up.id}/validate`)) };
+};
 
 test('D-01 register an agency and its maker and checker', async () => {
   const admin = await login('admin');
@@ -57,8 +65,22 @@ test('D-01 register an agency and its maker and checker', async () => {
 const upload = (agent, file, fields) => {
   let r = agent.post('/api/g2p/batches').attach('file', data(file), file);
   for (const [k, v] of Object.entries(fields)) r = r.field(k, String(v));
-  return r;
+  return thenValidate(agent, r);
 };
+
+test('G2P-05 a new batch shows Uploaded first; only the maker validates it', async () => {
+  const up = ok(await S.maker.post('/api/g2p/batches').attach('file', data('payroll-nov-2026-corrected.csv'), 'payroll-nov-2026-corrected.csv')
+    .field('programme', 'Teachers').field('period', '2026-11').field('controlCount', '16').field('controlTotalUSD', '2390.50'), 201);
+  assert.equal(up.status, 'UPLOADED');
+  assert.equal(up.validation_summary.rowCount, 16);
+  assert.equal(ok(await S.maker.get(`/api/g2p/batches/${up.id}/records`)).length, 0);   // nothing checked yet
+  assert.equal((await S.maker.post(`/api/g2p/batches/${up.id}/submit`)).status, 409);
+  assert.equal((await S.checker.post(`/api/g2p/batches/${up.id}/validate`)).status, 403);
+  const v = ok(await S.maker.post(`/api/g2p/batches/${up.id}/validate`));
+  assert.equal(v.status, 'VALIDATED');
+  const audit = ok(await S.maker.get(`/api/g2p/batches/${up.id}/audit`));
+  assert.deepEqual(audit.map(a => a.action).slice(0, 2), ['UPLOADED', 'VALIDATED']);
+});
 
 test('D-02 bad file: every seeded error is reported on its row; corrected file validates', async () => {
   const bad = ok(await upload(S.maker, 'payroll-nov-2026-BAD.csv', { programme: 'Teachers', period: '2026-11', controlCount: 16, controlTotalUSD: '1863.75' }), 201);
@@ -75,6 +97,8 @@ test('D-02 bad file: every seeded error is reported on its row; corrected file v
 
   const good = ok(await upload(S.maker, 'payroll-nov-2026-corrected.csv', { programme: 'Teachers', period: '2026-11', controlCount: 16, controlTotalUSD: '2390.50' }), 201);
   assert.equal(good.status, 'VALIDATED');
+  // Validation runs once: a second request is refused.
+  assert.equal((await S.maker.post(`/api/g2p/batches/${good.id}/validate`)).status, 409);
   S.batch = good.id;
 });
 
@@ -146,9 +170,9 @@ test('D-04 report, reconciliation, settlement summary, audit, resubmission', asy
     + '1,Unregistered Person,EMP-1013,MSISDN,231770000045,wallet-a,90.00,USD,November 2026 salary\n'
     + '2,Wrong Dfsp Person,EMP-1016,MSISDN,231770000016,wallet-a,101.00,USD,November 2026 salary\n'
     + '3,Amara Kollie,EMP-1001,MSISDN,231770000001,wallet-a,127.25,USD,already paid\n';
-  const re = ok(await S.maker.post('/api/g2p/batches').attach('file', Buffer.from(fixed), 'fix.csv')
+  const re = ok(await thenValidate(S.maker, S.maker.post('/api/g2p/batches').attach('file', Buffer.from(fixed), 'fix.csv')
     .field('programme', 'Teachers resubmission').field('period', '2026-11').field('controlCount', '3').field('controlTotalUSD', '318.25')
-    .field('parentBatchId', String(S.batch)), 201);
+    .field('parentBatchId', String(S.batch))), 201);
   const rr = ok(await S.maker.get(`/api/g2p/batches/${re.id}/records`));
   assert.match(rr.find(r => r.beneficiary_id === 'EMP-1001').validation_errors.join(), /already paid/);
   ok(await S.maker.post(`/api/g2p/batches/${re.id}/exclude-invalid`));
@@ -257,6 +281,38 @@ test('D-07 P2G exceptions', async () => {
   assert.deepEqual(splits.map(s => s.agency_share), ['375.00', '500.00']);
 });
 
+test('RS-B2 payment notice with a QR code (agency alias plus reference); a cancelled reference cannot be paid', async () => {
+  const QRCode = require('qrcode');
+  const ref = ok(await S.rev.post('/api/p2g/obligations').send({ serviceId: S.customs.id, taxpayerName: 'Notice Test Ltd', amountDue: '75.00', reference: 'CUS-QR01' }), 201).reference;
+  const notice = await S.rev.get(`/api/p2g/obligations/${ref}/notice`);
+  assert.equal(notice.status, 200);
+  assert.match(notice.text, /Payment notice CUS-QR01/);
+  assert.match(notice.text, /<svg[^>]*>/);
+  assert.match(notice.text, /LRA-CUS/);
+  const svg = await S.rev.get(`/api/p2g/obligations/${ref}/qr.svg`).buffer(true).parse((res, cb) => { let d = ''; res.on('data', c => { d += c; }); res.on('end', () => cb(null, d)); });
+  assert.equal(svg.status, 200);
+  assert.match(svg.headers['content-type'], /image\/svg\+xml/);
+  // The QR holds exactly GOPAY:<alias>:<reference>: the same text drawn again gives the same picture.
+  assert.equal(svg.body, await QRCode.toString('GOPAY:LRA-CUS:CUS-QR01', { type: 'svg', errorCorrectionLevel: 'M', margin: 2, color: { dark: '#001346', light: '#ffffff' } }));
+  // Another agency's user cannot open it.
+  assert.equal((await S.maker.get(`/api/p2g/obligations/${ref}/notice`)).status, 403);
+
+  // Cancel: a reason is required; afterwards the citizen is refused and nothing is split.
+  assert.equal((await S.rev.post(`/api/p2g/obligations/${ref}/cancel`).send({ reason: '' })).status, 400);
+  const c = ok(await S.rev.post(`/api/p2g/obligations/${ref}/cancel`).send({ reason: 'Test reference, not for the demo' }));
+  assert.equal(c.status, 'CANCELLED');
+  const cit = request(app);
+  const lk = await cit.post('/api/citizen/lookup').send({ alias: 'LRA-CUS', reference: ref });
+  assert.equal(lk.status, 422);
+  assert.match(lk.body.message, /cancelled/);
+  const pay = await cit.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-CUS', reference: ref, amount: '75.00', currency: 'USD' });
+  assert.equal(pay.status, 422);
+  const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int n FROM split_record WHERE reference=$1', [ref]);
+  assert.equal(n, 0);
+  assert.equal((await S.rev.post(`/api/p2g/obligations/${ref}/cancel`).send({ reason: 'again' })).status, 409);
+  assert.equal((await S.rev.post(`/api/p2g/obligations/${S.ref1}/cancel`).send({ reason: 'paid one' })).status, 409);   // paid: refused
+});
+
 test('D-08 split, distribution and reconciliation reports; dashboard', async () => {
   const d = ok(await S.rev.get('/api/p2g/distribution'));
   for (const c of d.byCurrency) assert.equal(c.balanced, true);
@@ -298,8 +354,8 @@ test('G2P-B3 5,000-record batch throughput', async () => {
                     FROM generate_series(1,5000) g ON CONFLICT DO NOTHING`);
   for (let i = 1; i <= 5000; i++) lines.push(`${i},Load ${i},L-${i},MSISDN,2319${String(i).padStart(8, '0')},${i % 2 === 0 ? 'wallet-a' : 'bank-b'},1.00,USD,Load test`);
   const t0 = Date.now();
-  const b = ok(await S.maker.post('/api/g2p/batches').attach('file', Buffer.from(lines.join('\n')), 'load.csv')
-    .field('programme', 'Load test').field('period', '2026-12').field('controlCount', '5000').field('controlTotalUSD', '5000.00'), 201);
+  const b = ok(await thenValidate(S.maker, S.maker.post('/api/g2p/batches').attach('file', Buffer.from(lines.join('\n')), 'load.csv')
+    .field('programme', 'Load test').field('period', '2026-12').field('controlCount', '5000').field('controlTotalUSD', '5000.00')), 201);
   const tValidate = Date.now() - t0;
   ok(await S.maker.post(`/api/g2p/batches/${b.id}/submit`));
   const t1 = Date.now();
@@ -329,4 +385,24 @@ test('a signed-in user changes their own password', async () => {
   const b = request.agent(app);
   ok(await b.post('/api/auth/login').send({ username: 'admin', password: 'brand-new-pass-1' }));
   ok(await b.post('/api/auth/password').send({ currentPassword: 'brand-new-pass-1', newPassword: 'e2e-password-1' }));
+});
+
+test('RS-07 customs rule version 2 (treasury only, 100%) applies only to payments committed after it', async () => {
+  const before = ok(await S.rev.get('/api/p2g/splits')).rows.find(s => s.transfer_id === S.t1);
+  assert.equal(before.rule_version, 1);
+  const v2 = ok(await S.rev.post(`/api/p2g/services/${S.customs.id}/rules`).send({ parties: [
+    { party: 'AGENCY', type: 'PERCENT', value: '0', account: 'LRA-REVENUE-01', dfsp: 'agency-dfsp', priority: 1 },
+    { party: 'PARTNER', type: 'PERCENT', value: '0', account: 'PARTNER-TECH-01', dfsp: 'bank-b', priority: 2 }],
+  hubFee: { type: 'PERCENT', value: '0' }, dfspFee: { type: 'PERCENT', value: '0' }, treasuryAccount: 'TREASURY-CONSOLIDATED-01', treasuryDfsp: 'bank-b' }), 201);
+  assert.equal(v2.version, 2);
+  const ref = ok(await S.rev.post('/api/p2g/obligations').send({ serviceId: S.customs.id, taxpayerName: 'Port Importer Ltd', amountDue: '120.00', reference: 'CUS-T100' }), 201).reference;
+  const p = ok(await request(app).post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-CUS', reference: ref, amount: '120.00', currency: 'USD' }));
+  const splits = ok(await S.rev.get('/api/p2g/splits')).rows;
+  const s = splits.find(x => x.transfer_id === p.transferId);
+  assert.equal(s.rule_version, 2);
+  assert.deepEqual([s.agency_share, s.partner_share, s.net_government, s.hub_fee, s.dfsp_fee, s.treasury_share], ['0.00', '0.00', '120.00', '0.00', '0.00', '120.00']);
+  // The earlier customs payment keeps its version 1 split, unchanged
+  const old = splits.find(x => x.transfer_id === S.t1);
+  assert.equal(old.rule_version, 1);
+  assert.deepEqual([old.agency_share, old.partner_share, old.hub_fee, old.dfsp_fee, old.treasury_share], ['4.88', '0.98', '0.21', '0.50', '42.18']);
 });

@@ -13,8 +13,9 @@ GoPay Liberia (Loop Masters) is licensed under the Apache License 2.0 (see `LICE
 | Plus Jakarta Sans typeface | SIL Open Font License 1.1 | Headings, `public/fonts` |
 | Figtree typeface (github.com/erikdkennedy/figtree), from @fontsource/figtree 5.3.0 | SIL Open Font License 1.1 | Sapo Wallet body text, labels and buttons, `public/fonts` |
 | Sora typeface (github.com/sora-xor/sora-font), from @fontsource/sora 5.3.0 | SIL Open Font License 1.1 | Sapo Wallet name, titles and amounts, `public/fonts` |
+| jsQR 1.4.0 (github.com/cozmo/jsQR), copied unchanged from the jsqr npm package | Apache License 2.0 | Reading QR codes from the camera or a photo in Sapo Wallet, `public/qr reader.js` |
 
-Font licence texts: `public/fonts/Font License.txt`.
+Font licence texts: `public/fonts/Font License.txt`. jsQR uses the same Apache License 2.0 text as this project (`LICENSE`); jsQR ships no NOTICE file.
 
 ## Direct npm dependencies
 
@@ -28,23 +29,29 @@ Font licence texts: `public/fonts/Font License.txt`.
 | decimal.js | 10.6.0 | MIT |
 | exceljs | 4.4.0 | MIT |
 | express | 5.3.0 | MIT |
+| jsqr | 1.4.0 | Apache-2.0 |
 | jsonwebtoken | 9.0.3 | MIT |
 | multer | 2.5.0 | MIT |
 | pdfkit | 0.21.0 | MIT |
 | pg | 8.23.1 | MIT |
+| qrcode | 1.5.4 | MIT |
 
 ## All installed runtime packages
 
-287 packages, by licence: MIT (255), ISC (16), BSD-3-Clause (5), see package (3), Apache-2.0 (3), Unlicense (1), MIT/X11 (1), BlueOak-1.0.0 (1), (MIT OR GPL-3.0-or-later) (1), (MIT AND Zlib) (1).
+303 packages, by licence: MIT (263), ISC (23), BSD-3-Clause (5), Apache-2.0 (4), OFL-1.1 (2), Unlicense (1), see package (1), MIT/X11 (1), BlueOak-1.0.0 (1), (MIT OR GPL-3.0-or-later) (1), (MIT AND Zlib) (1).
 
 | Package | Version | Licence |
 | --- | --- | --- |
 | @fast-csv/format | 4.3.5 | MIT |
 | @fast-csv/parse | 4.3.6 | MIT |
+| @fontsource/figtree | 5.3.0 | OFL-1.1 |
+| @fontsource/sora | 5.3.0 | OFL-1.1 |
 | @noble/ciphers | 2.4.0 | MIT |
 | @noble/hashes | 2.4.0 | MIT |
 | @types/node | 14.18.63 | MIT |
 | accepts | 2.0.0 | MIT |
+| ansi-regex | 5.0.1 | MIT |
+| ansi-styles | 4.3.0 | MIT |
 | append-field | 1.0.0 | MIT |
 | archiver | 5.3.2 | MIT |
 | archiver-utils | 2.1.0 | MIT |
@@ -70,12 +77,16 @@ Font licence texts: `public/fonts/Font License.txt`.
 | buffer-equal-constant-time | 1.0.1 | BSD-3-Clause |
 | buffer-indexof-polyfill | 1.0.2 | MIT |
 | buffers | 0.1.1 | see package |
-| busboy | 1.6.0 | see package |
+| busboy | 1.6.0 | MIT |
 | bytes | 3.1.2 | MIT |
 | call-bind | 1.0.9 | MIT |
 | call-bind-apply-helpers | 1.0.2 | MIT |
 | call-bound | 1.0.4 | MIT |
+| camelcase | 5.3.1 | MIT |
 | chainsaw | 0.1.0 | MIT/X11 |
+| cliui | 6.0.0 | ISC |
+| color-convert | 2.0.1 | MIT |
+| color-name | 1.1.4 | MIT |
 | compress-commons | 4.1.2 | MIT |
 | concat-map | 0.0.1 | MIT |
 | content-disposition | 2.0.1 | MIT |
@@ -93,15 +104,18 @@ Font licence texts: `public/fonts/Font License.txt`.
 | data-view-byte-offset | 1.0.1 | MIT |
 | dayjs | 1.11.23 | MIT |
 | debug | 4.4.3 | MIT |
+| decamelize | 1.2.0 | MIT |
 | decimal.js | 10.6.0 | MIT |
 | define-data-property | 1.1.4 | MIT |
 | define-properties | 1.2.1 | MIT |
 | depd | 2.0.0 | MIT |
 | dfa | 2.0.0 | MIT |
+| dijkstrajs | 1.0.3 | MIT |
 | dunder-proto | 1.0.1 | MIT |
 | duplexer2 | 0.1.4 | BSD-3-Clause |
 | ecdsa-sig-formatter | 1.0.11 | Apache-2.0 |
 | ee-first | 1.1.1 | MIT |
+| emoji-regex | 8.0.0 | MIT |
 | encodeurl | 2.0.3 | MIT |
 | end-of-stream | 1.4.5 | MIT |
 | es-abstract | 1.24.2 | MIT |
@@ -118,6 +132,7 @@ Font licence texts: `public/fonts/Font License.txt`.
 | fast-csv | 4.3.6 | MIT |
 | fflate | 0.8.3 | MIT |
 | finalhandler | 2.1.1 | MIT |
+| find-up | 4.1.0 | MIT |
 | fontkit | 3.0.0 | MIT |
 | for-each | 0.3.5 | MIT |
 | forwarded | 0.2.0 | MIT |
@@ -129,6 +144,7 @@ Font licence texts: `public/fonts/Font License.txt`.
 | function.prototype.name | 1.2.0 | MIT |
 | functions-have-names | 1.2.3 | MIT |
 | generator-function | 2.0.1 | MIT |
+| get-caller-file | 2.0.5 | ISC |
 | get-intrinsic | 1.3.0 | MIT |
 | get-proto | 1.0.1 | MIT |
 | get-symbol-description | 1.1.0 | MIT |
@@ -159,6 +175,7 @@ Font licence texts: `public/fonts/Font License.txt`.
 | is-date-object | 1.1.0 | MIT |
 | is-document.all | 1.0.0 | MIT |
 | is-finalizationregistry | 1.1.1 | MIT |
+| is-fullwidth-code-point | 3.0.0 | MIT |
 | is-generator-function | 1.1.2 | MIT |
 | is-map | 2.0.3 | MIT |
 | is-negative-zero | 2.0.3 | MIT |
@@ -174,12 +191,9 @@ Font licence texts: `public/fonts/Font License.txt`.
 | is-weakref | 1.1.1 | MIT |
 | is-weakset | 2.0.4 | MIT |
 | isarray | 1.0.0 | MIT |
-| isarray | 1.0.0 | MIT |
 | isarray | 2.0.5 | MIT |
-| isarray | 1.0.0 | MIT |
-| isarray | 1.0.0 | MIT |
-| isarray | 1.0.0 | MIT |
 | jsonwebtoken | 9.0.3 | MIT |
+| jsqr | 1.4.0 | Apache-2.0 |
 | jszip | 3.10.2 | (MIT OR GPL-3.0-or-later) |
 | jwa | 2.0.1 | MIT |
 | jws | 4.0.1 | MIT |
@@ -187,6 +201,7 @@ Font licence texts: `public/fonts/Font License.txt`.
 | lie | 3.3.0 | MIT |
 | linebreak | 2.1.0 | MIT |
 | listenercount | 1.0.1 | ISC |
+| locate-path | 5.0.0 | MIT |
 | lodash.defaults | 4.2.0 | MIT |
 | lodash.difference | 4.5.0 | MIT |
 | lodash.escaperegexp | 4.1.2 | MIT |
@@ -206,13 +221,13 @@ Font licence texts: `public/fonts/Font License.txt`.
 | lodash.union | 4.6.0 | MIT |
 | lodash.uniq | 4.5.0 | MIT |
 | math-intrinsics | 1.1.0 | MIT |
-| media-typer | 1.1.1 | MIT |
 | media-typer | 0.3.0 | MIT |
+| media-typer | 1.1.1 | MIT |
 | merge-descriptors | 2.0.0 | MIT |
-| mime-db | 1.54.0 | MIT |
 | mime-db | 1.52.0 | MIT |
-| mime-types | 3.0.2 | MIT |
+| mime-db | 1.54.0 | MIT |
 | mime-types | 2.1.35 | MIT |
+| mime-types | 3.0.2 | MIT |
 | minimatch | 3.1.5 | ISC |
 | minimatch | 5.1.9 | ISC |
 | minimist | 1.2.8 | MIT |
@@ -227,8 +242,12 @@ Font licence texts: `public/fonts/Font License.txt`.
 | on-finished | 2.4.2 | MIT |
 | once | 1.4.0 | ISC |
 | own-keys | 1.0.2 | MIT |
+| p-limit | 2.3.0 | MIT |
+| p-locate | 4.1.0 | MIT |
+| p-try | 2.2.0 | MIT |
 | pako | 1.0.11 | (MIT AND Zlib) |
 | parseurl | 1.3.3 | MIT |
+| path-exists | 4.0.0 | MIT |
 | path-is-absolute | 1.0.1 | MIT |
 | path-to-regexp | 8.4.2 | MIT |
 | pdfkit | 0.21.0 | MIT |
@@ -241,6 +260,7 @@ Font licence texts: `public/fonts/Font License.txt`.
 | pg-types | 2.2.0 | MIT |
 | pgpass | 1.0.5 | MIT |
 | png-js | 3.0.0 | MIT |
+| pngjs | 5.0.0 | MIT |
 | possible-typed-array-names | 1.1.0 | MIT |
 | postgres-array | 2.0.0 | MIT |
 | postgres-bytea | 1.0.1 | MIT |
@@ -248,28 +268,23 @@ Font licence texts: `public/fonts/Font License.txt`.
 | postgres-interval | 1.2.0 | MIT |
 | process-nextick-args | 2.0.1 | MIT |
 | proxy-addr | 2.0.8 | MIT |
+| qrcode | 1.5.4 | MIT |
 | qs | 6.17.1 | BSD-3-Clause |
 | range-parser | 1.3.0 | MIT |
 | raw-body | 3.0.2 | MIT |
 | readable-stream | 2.3.8 | MIT |
-| readable-stream | 2.3.8 | MIT |
-| readable-stream | 2.3.8 | MIT |
-| readable-stream | 2.3.8 | MIT |
 | readable-stream | 3.6.2 | MIT |
-| readable-stream | 2.3.8 | MIT |
 | readdir-glob | 1.1.3 | Apache-2.0 |
 | reflect.getprototypeof | 1.0.10 | MIT |
 | regexp.prototype.flags | 1.5.4 | MIT |
+| require-directory | 2.1.1 | MIT |
+| require-main-filename | 2.0.0 | ISC |
 | restructure | 3.0.2 | MIT |
 | rimraf | 2.7.1 | ISC |
 | router | 2.3.0 | MIT |
 | safe-array-concat | 1.1.4 | MIT |
 | safe-buffer | 5.1.2 | MIT |
-| safe-buffer | 5.1.2 | MIT |
-| safe-buffer | 5.1.2 | MIT |
-| safe-buffer | 5.1.2 | MIT |
 | safe-buffer | 5.2.1 | MIT |
-| safe-buffer | 5.1.2 | MIT |
 | safe-push-apply | 1.0.0 | MIT |
 | safe-regex-test | 1.1.0 | MIT |
 | safer-buffer | 2.1.2 | MIT |
@@ -277,6 +292,7 @@ Font licence texts: `public/fonts/Font License.txt`.
 | semver | 7.8.6 | ISC |
 | send | 1.2.1 | MIT |
 | serve-static | 2.2.1 | MIT |
+| set-blocking | 2.0.0 | ISC |
 | set-function-length | 1.2.2 | MIT |
 | set-function-name | 2.0.2 | MIT |
 | set-proto | 1.0.0 | MIT |
@@ -289,16 +305,14 @@ Font licence texts: `public/fonts/Font License.txt`.
 | split2 | 4.2.0 | ISC |
 | statuses | 2.0.2 | MIT |
 | stop-iteration-iterator | 1.1.0 | MIT |
-| streamsearch | 1.1.0 | see package |
-| string_decoder | 1.1.1 | MIT |
-| string_decoder | 1.1.1 | MIT |
-| string_decoder | 1.1.1 | MIT |
+| streamsearch | 1.1.0 | MIT |
 | string_decoder | 1.1.1 | MIT |
 | string_decoder | 1.4.0 | MIT |
-| string_decoder | 1.1.1 | MIT |
+| string-width | 4.2.3 | MIT |
 | string.prototype.trim | 1.2.11 | MIT |
 | string.prototype.trimend | 1.0.10 | MIT |
 | string.prototype.trimstart | 1.0.8 | MIT |
+| strip-ansi | 6.0.1 | MIT |
 | tar-stream | 2.2.0 | MIT |
 | tmp | 0.2.7 | MIT |
 | toidentifier | 1.0.1 | MIT |
@@ -321,10 +335,15 @@ Font licence texts: `public/fonts/Font License.txt`.
 | which-boxed-primitive | 1.1.1 | MIT |
 | which-builtin-type | 1.2.1 | MIT |
 | which-collection | 1.0.2 | MIT |
+| which-module | 2.0.1 | ISC |
 | which-typed-array | 1.1.24 | MIT |
+| wrap-ansi | 6.2.0 | MIT |
 | wrappy | 1.0.2 | ISC |
 | xmlchars | 2.2.0 | MIT |
 | xtend | 4.0.2 | MIT |
+| y18n | 4.0.3 | ISC |
+| yargs | 15.4.1 | MIT |
+| yargs-parser | 18.1.3 | ISC |
 | zip-stream | 4.1.1 | MIT |
 
 ## Figtree and Sora licence

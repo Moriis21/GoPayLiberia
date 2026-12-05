@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS payment_obligation (
   taxpayer_name TEXT NOT NULL,
   amount_due    NUMERIC(18,2) NOT NULL,
   currency      TEXT NOT NULL,
-  status        TEXT NOT NULL DEFAULT 'UNPAID' CHECK (status IN ('UNPAID','RESERVED','PAID')),
+  status        TEXT NOT NULL DEFAULT 'UNPAID' CHECK (status IN ('UNPAID','RESERVED','PAID','CANCELLED')),
   reserved_transfer_id UUID,
   reserved_until TIMESTAMPTZ,
   payer_dfsp_id TEXT,
@@ -279,3 +279,10 @@ CREATE TABLE IF NOT EXISTS pivotal_transfer (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS pivotal_transfer_created_idx ON pivotal_transfer(created_at);
+
+-- An unpaid reference can be cancelled by the agency, so it can no longer be paid (it stays in the records).
+ALTER TABLE payment_obligation ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
+ALTER TABLE payment_obligation ADD COLUMN IF NOT EXISTS cancelled_by TEXT;
+ALTER TABLE payment_obligation ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+ALTER TABLE payment_obligation DROP CONSTRAINT IF EXISTS payment_obligation_status_check;
+ALTER TABLE payment_obligation ADD CONSTRAINT payment_obligation_status_check CHECK (status IN ('UNPAID','RESERVED','PAID','CANCELLED'));

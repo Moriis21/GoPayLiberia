@@ -125,6 +125,12 @@ async function call(method, uri, { fspId, body }) {
   return { status: res.status, body: json };
 }
 
+// Pivotal's answer to a failed call, kept whole (up to 4,000 characters) for the audit log. Error bodies carry no keys.
+function switchAnswer(call, r) {
+  const text = JSON.stringify(r.body ?? null);
+  return { call, httpStatus: r.status, body: text.length > 4000 ? { truncated: text.slice(0, 4000) } : (r.body ?? null) };
+}
+
 // Pivotal errors are { statusCode, message, localeMessage, detailedDescription }.
 function pivotalError(b, fallback = '2001') {
   const e = b?.errorInformation || b?.lastError?.mojaloopError?.errorInformation || b || {};
@@ -156,6 +162,12 @@ async function transferStatus(pivotalId, fspId) {
     ...(r.body.errorInformation ? pivotalError(r.body.errorInformation) : {}) };
 }
 
+// Read only: Pivotal's whole answer to GET transferStatus (support and evidence; no keys in it).
+async function transferStatusRaw(pivotalId, fspId) {
+  const r = await call('GET', `/secured/transferStatus/${encodeURIComponent(pivotalId)}`, { fspId });
+  return { httpStatus: r.status, timeout: !!r.timeout, body: r.body };
+}
+
 async function waitForFinalState(pivotalId, fspId) {
   for (let i = 0; i < P.pollAttempts; i++) {
     const s = await transferStatus(pivotalId, fspId);
@@ -183,7 +195,7 @@ async function sendMoney({ fspId, from, to, amount, currency, note, subScenario,
   };
   let r = await call('POST', '/secured/sendmoney', { fspId, body });
   if (r.timeout) return { status: 'UNKNOWN', errorCode: '2004', errorDescription: 'No answer from Pivotal' };
-  if (r.status >= 300) return { status: 'FAILED', ...pivotalError(r.body) };
+  if (r.status >= 300) return { status: 'FAILED', ...pivotalError(r.body), switchAnswer: switchAnswer('POST /secured/sendmoney', r) };
 
   let b = r.body;
   const pivotalId = b.transferId;
@@ -213,7 +225,7 @@ async function sendMoney({ fspId, from, to, amount, currency, note, subScenario,
         await journal({ ...entry, state: s.state === 'ABORTED' ? 'ABORTED' : 'UNKNOWN' });
         if (s.state !== 'ABORTED') return result({ status: 'UNKNOWN', ...e });
       }
-      return result({ status: 'FAILED', ...e });
+      return result({ status: 'FAILED', ...e, switchAnswer: switchAnswer(`PUT /secured/sendmoney/${pivotalId}`, r) });
     }
     b = { ...b, ...r.body };
     if (r.body.to) party = r.body.to;
@@ -233,7 +245,14 @@ async function sendMoney({ fspId, from, to, amount, currency, note, subScenario,
   }
   if (state === 'ABORTED') {
     await journal({ ...entry, state: 'ABORTED' });
-    return result({ status: 'FAILED', ...pivotalError(b.lastError || b.errorInformation || err, '5000') });
+    const why = b.lastError || b.errorInformation || (err.errorCode ? err : null);
+    // No reason code from the switch: do not guess who refused it (it was not necessarily the payee).
+    if (!why) {
+      console.warn(`[pivotal] transfer ${pivotalId} as ${fspId}: ABORTED with no reason code ${JSON.stringify({ currentState: b.currentState, lastError: b.lastError ?? null }).slice(0, 400)}`);
+      return result({ status: 'FAILED', errorCode: 'APP-HUB-ABORTED', errorDescription: 'APP-HUB-ABORTED: the switch stopped the transfer without a reason code',
+        switchAnswer: switchAnswer('transfer state', { status: 200, body: b }) });
+    }
+    return result({ status: 'FAILED', ...pivotalError(why, '5000'), switchAnswer: switchAnswer('transfer state', { status: 200, body: b }) });
   }
   await journal({ ...entry, state: 'UNKNOWN' });
   return result({ status: 'UNKNOWN', errorCode: '2004', errorDescription: 'The switch has not confirmed this transfer yet' });
@@ -295,11 +314,17 @@ async function lookupParty({ idType, idValue, subIdValue }) {
 // configured PIVOTAL_FUNDS_<CURRENCY> and the position is what this app has already sent or has in flight.
 async function getLiquidity(fspId, currency) {
   if (config.sdk.centralLedgerAdminUrl) return require('./sdkClient').getLiquidity(fspId, currency);
-  const ndc = P.funds[currency] || '0';
+  const set = P.funds[currency] !== undefined && P.funds[currency] !== '';
+  const ndc = set ? P.funds[currency] : '0';
+  const since = P.fundsAt && !isNaN(Date.parse(P.fundsAt)) ? new Date(P.fundsAt) : null;
   const { rows: [p] } = await db.query(
     `SELECT COALESCE(SUM(r.amount),0) AS used FROM batch_record r JOIN batch b ON b.id=r.batch_id JOIN agency a ON a.id=b.agency_id
-      WHERE a.payer_dfsp_id=$1 AND r.currency=$2 AND r.status IN ('COMPLETED','IN_PROGRESS')`, [fspId, currency]);
-  return { ndc: fmt(ndc), position: fmt(p.used), available: fmt(D(ndc).minus(p.used)) };
+      WHERE a.payer_dfsp_id=$1 AND r.currency=$2
+        AND (r.status='IN_PROGRESS' OR (r.status='COMPLETED' AND ($3::timestamptz IS NULL OR r.completed_at >= $3)))`, [fspId, currency, since]);
+  const source = set
+    ? `PIVOTAL_FUNDS_${currency} setting (${fmt(ndc)}, copied from the hub Operation Portal: net debit cap minus current position${since ? `, read ${since.toISOString().slice(0, 16).replace('T', ' ')} UTC` : ''}), minus ${fmt(p.used)} GoPay has sent ${since ? 'since then' : 'from this app'}. No hub API gives this figure to the app`
+    : `PIVOTAL_FUNDS_${currency} is not set, so no funds are available. Set it from the hub Operation Portal (see README)`;
+  return { ndc: fmt(ndc), position: fmt(p.used), available: fmt(D(ndc).minus(p.used)), source, live: true };
 }
 
 // ---------- G2P disbursement ----------
@@ -353,7 +378,7 @@ async function transfer({ payerFsp, payer, payee, amount, currency, note }) {
   const t = await sendMoney({ fspId: payerFsp, from: { idType: payer.idType, idValue: wireId(payer.idValue) }, to,
     amount, currency, note, subScenario, transactionType, purpose, reference });
   if (t.status === 'COMMITTED') return { status: 'COMMITTED', transferId: t.transferId, payeeFsp: t.party?.fspId || to.fspId, completedAt: t.completedAt };
-  return { status: 'FAILED', transferId: t.transferId, errorCode: t.errorCode,
+  return { status: 'FAILED', transferId: t.transferId, pivotalId: t.pivotalId, errorCode: t.errorCode, switchAnswer: t.switchAnswer,
     errorDescription: t.status === 'UNKNOWN' ? `${t.errorDescription}. Check it before paying again.` : t.errorDescription };
 }
 
@@ -421,4 +446,4 @@ async function settlementReport(windowId) {
 
 module.exports = { mode: 'pivotal', lookupParty, getLiquidity, disburse, transfer, settlementWindows, hubTransfers, settlementReport,
   // used by the inbound backend and the tests
-  journal, toInternalId, ulidToUuid, uuidToUlid, wireId, p2gWireId, wireAmount, VIRTUAL_WINDOW };
+  journal, toInternalId, ulidToUuid, uuidToUlid, wireId, p2gWireId, wireAmount, VIRTUAL_WINDOW, transferStatusRaw };

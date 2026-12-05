@@ -415,7 +415,7 @@ function viewNewBatch(m) {
     fd.append('controlTotalUSD', f.usd.value); fd.append('controlTotalLRD', f.lrd.value);
     if (f.scheduledAt.value) fd.append('scheduledAt', new Date(f.scheduledAt.value).toISOString());
     if (mapping) fd.append('mapping', JSON.stringify(mapping));
-    put(out, msg('info', 'Uploading and validating…'));
+    put(out, msg('info', 'Uploading…'));
     try {
       const b = await api('POST', '/api/g2p/batches', null, { form: fd });
       location.hash = `#/batch/${b.id}`;
@@ -448,7 +448,7 @@ function viewNewBatch(m) {
       h('div', { class: 'row' }, field('Control count (number of records)', f.controlCount), field('Control total USD', f.usd), field('Control total LRD', f.lrd)),
       h('div', { class: 'row' }, field('Run at (optional schedule)', f.scheduledAt), field('Original batch (resubmission)', f.parentBatchId)),
       field('Payment file (.csv or .xlsx)', f.file),
-      h('div', { class: 'actions' }, h('button', { class: 'primary', type: 'submit' }, 'Upload and validate')), out), mapBox);
+      h('div', { class: 'actions' }, h('button', { class: 'primary', type: 'submit' }, 'Upload file')), out), mapBox);
 }
 
 async function viewBatch(m) {
@@ -464,6 +464,7 @@ async function viewBatch(m) {
     const act = (label, fn, cls) => h('button', { class: cls, onclick: () => guard(async () => { await fn(); await load(); }, out) }, label);
     const reason = h('input', { placeholder: 'Reason for rejecting' });
     const actions = [];
+    if (role === 'MAKER' && b.status === 'UPLOADED') actions.push(act('Validate file', () => api('POST', `/api/g2p/batches/${id}/validate`), 'primary'));
     if (role === 'MAKER' && b.status === 'VALIDATION_ERRORS' && !vs.fileErrors?.length && vs.validCount)
       actions.push(act(`Exclude ${vs.errorCount} invalid row(s)`, () => api('POST', `/api/g2p/batches/${id}/exclude-invalid`)));
     if (role === 'MAKER' && b.status === 'VALIDATED') actions.push(act('Submit for approval', () => api('POST', `/api/g2p/batches/${id}/submit`), 'primary'));
@@ -498,6 +499,7 @@ async function viewBatch(m) {
           b.scheduled_at ? ` · scheduled for ${fmtDate(b.scheduled_at)}` : '')),
       b.status_message ? msg(b.status === 'HELD_INSUFFICIENT_FUNDS' ? 'err' : 'warn', b.status_message) : null,
       b.reject_reason ? msg('err', `Rejected: ${b.reject_reason}`) : null,
+      b.status === 'UPLOADED' ? msg('info', `Uploaded: ${vs.rowCount ?? 0} row(s) from ${b.file_name || 'the file'} are stored but not checked yet. ${role === 'MAKER' ? 'Select Validate file to check every row against the control totals.' : 'The maker validates the file next.'}`) : null,
       vs.fileErrors?.length ? msg('err', `File errors: ${vs.fileErrors.join(' · ')}. Correct the file or the control totals and upload again.`) : null,
       b.status === 'VALIDATION_ERRORS' && !vs.fileErrors?.length ? msg('warn', `${vs.errorCount} row(s) failed validation. Fix them and upload again, or exclude them to continue with ${vs.validCount} valid row(s).`) : null,
       vs.excluded ? msg('info', `${vs.errorCount} invalid row(s) were excluded by the maker and will not be paid.`) : null,
@@ -510,13 +512,14 @@ async function viewBatch(m) {
       })(),
       h('div', { class: 'grid g4', style: 'margin-top:12px' },
         tile('Control total', money(b.control_totals), `${b.control_count} records`),
-        tile('File total', money(vs.fileTotals), `${vs.validCount ?? 0} valid · ${vs.errorCount ?? 0} with errors`),
+        tile('File total', b.status === 'UPLOADED' ? 'Not checked yet' : money(vs.fileTotals), b.status === 'UPLOADED' ? `${vs.rowCount ?? 0} rows uploaded` : `${vs.validCount ?? 0} valid · ${vs.errorCount ?? 0} with errors`),
         tile('Completed', String(byStatus.COMPLETED?.count || 0), money(byStatus.COMPLETED?.value)),
         tile('Failed', String(byStatus.FAILED?.count || 0), money(byStatus.FAILED?.value))),
-      funds ? h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, 'Funds check'),
+      funds ? h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, `Funds check: paying account ${funds.lines[0]?.payerDfsp || b.payer_dfsp_id}`),
         table([{ label: 'Currency', key: 'currency' }, { label: 'Required', render: r => amt(r.required), num: true },
-          { label: 'Available (NDC − position)', render: r => amt(r.available), num: true }, { label: 'Shortfall', render: r => amt(r.shortfall), num: true },
-          { label: '', render: r => st(r.shortfall === '0.00' ? 'match' : 'mismatch') }], funds.lines)) : null,
+          { label: 'Available', render: r => amt(r.available), num: true }, { label: 'Shortfall', render: r => amt(r.shortfall), num: true },
+          { label: '', render: r => st(r.shortfall === '0.00' ? 'match' : 'mismatch') }], funds.lines),
+        funds.lines.map(r => r.source ? h('p', { class: 'small muted', style: 'margin:8px 0 0' }, h('b', {}, `Where the ${r.currency} figure comes from: `), r.source) : null)) : null,
       h('h2', {}, 'By payee DFSP'),
       table([{ label: 'Payee DFSP', key: 'dfsp' }, { label: 'Records', key: 'count', num: true }, { label: 'Value', render: r => money(r.value) },
         { label: 'Completed', key: 'completed', num: true }, { label: 'Completed value', render: r => money(r.completedValue) }, { label: 'Failed', key: 'failed', num: true }],
@@ -680,7 +683,7 @@ function currencySection(c) {
 }
 
 function referencesSection(summary) {
-  const STATUSES = ['UNPAID', 'RESERVED', 'PAID'];
+  const STATUSES = ['UNPAID', 'RESERVED', 'PAID', 'CANCELLED'];
   const counts = Object.fromEntries(STATUSES.map(k => [k, summary.filter(o => o.status === k).reduce((n, o) => n + o.n, 0)]));
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const body = h('div', { class: 'ref-body', id: 'ref-body', hidden: !S.refsOpen });
@@ -734,6 +737,13 @@ async function showReference(r) {
   await guard(async () => {
     const t = await api('GET', `/api/trace?q=${encodeURIComponent(r.reference)}`);
     const o = t.p2g?.obligation || r, sp = t.p2g?.split;
+    // Cancel an unpaid reference (reason required). No browser dialog: the reason is typed in the window.
+    const cancelOut = h('div'), why = h('input', { placeholder: 'Reason for cancelling', 'aria-label': 'Reason for cancelling' });
+    const cancelBox = o.status === 'UNPAID' ? h('details', { class: 'cancel-box' }, h('summary', {}, 'Cancel this reference'),
+      h('div', { style: 'display:flex;gap:6px;margin-top:8px' }, why, h('button', { class: 'danger', onclick: () => guard(async () => {
+        await api('POST', `/api/p2g/obligations/${encodeURIComponent(r.reference)}/cancel`, { reason: why.value });
+        close(); route();
+      }, cancelOut) }, 'Cancel reference')), cancelOut) : null;
     const kv = pairs => h('dl', { class: 'kv' }, pairs.filter(Boolean).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
     put(panel,
       kv([['Taxpayer', o.taxpayer_name], ['Service', `${r.service_code} · ${r.service_name}`], ['Amount due', `${o.currency} ${fmtMoney(o.amount_due)}`],
@@ -745,6 +755,13 @@ async function showReference(r) {
           { k: 'Collected (G)', v: fmtMoney(sp.gross) }, { k: 'Collecting agency (A)', v: fmtMoney(sp.agency_share) }, { k: 'Service partner (B)', v: fmtMoney(sp.partner_share) },
           { k: 'Hub fee', v: fmtMoney(sp.hub_fee) }, { k: 'DFSP fee commission', v: fmtMoney(sp.dfsp_fee) }, { k: 'Government treasury (N)', v: fmtMoney(sp.treasury_share) }])) : null,
       t.p2g?.receipts?.length ? h('p', { class: 'small muted' }, 'Receipts: ', t.p2g.receipts.map(x => `${x.party.toLowerCase()} ${x.receipt_no}`).join(', ')) : null,
+      o.status === 'CANCELLED' ? msg('warn', `Cancelled by ${o.cancelled_by || 'the agency'} ${fmtDate(o.cancelled_at)}: ${o.cancel_reason || ''}`) : null,
+      ['UNPAID', 'RESERVED'].includes(o.status) ? h('div', { class: 'notice-box' },
+        h('img', { src: `/api/p2g/obligations/${encodeURIComponent(r.reference)}/qr.svg`, alt: `QR code for reference ${r.reference}`, width: 132, height: 132 }),
+        h('div', {}, h('b', {}, 'Payment notice with QR code'),
+          h('p', { class: 'small muted' }, 'The citizen scans it in their wallet (Pay government, Scan QR) to fill in the agency, payment type and reference.'),
+          h('button', { onclick: () => window.open(`/api/p2g/obligations/${encodeURIComponent(r.reference)}/notice`, '_blank', 'noopener') }, 'Open payment notice'))) : null,
+      cancelBox,
       h('div', { class: 'actions' }, h('button', { onclick: () => { S.traceQuery = r.reference; close(); location.hash = '#/trace'; } }, lucide('trace'), 'Open full trace')));
   }, panel);
 }
@@ -829,9 +846,22 @@ async function viewP2gSetup() {
 }
 
 // Compact rule summary for tables: A, B, fees and the version.
+// Ready-made starting points for a new rule version. They only fill in the form: every value stays editable and is
+// saved as an ordinary rule version (RS-01). Accounts and DFSPs are never changed by a preset.
+const SPLIT_PRESETS = [
+  { id: 'treasury', label: 'Treasury only (100%)', note: 'no agency or partner share, no hub fee, no DFSP commission, so N = G. Mentor guidance for customs payments.',
+    a: ['PERCENT', '0'], b: ['PERCENT', '0'], hub: ['PERCENT', '0'], dfsp: ['PERCENT', '0'] },
+  { id: 'ex1', label: 'Worked example 1 (domestic)', note: 'A 10% of G, B 2% of G, hub 0.5% of C, DFSP flat 0.50.',
+    a: ['PERCENT', '10'], b: ['PERCENT', '2'], hub: ['PERCENT', '0.5'], dfsp: ['FLAT', '0.50'] },
+  { id: 'ex2', label: 'Worked example 2 (domestic)', note: 'A 15% of G, B flat 100.00, hub flat 10.00, DFSP 1% of C.',
+    a: ['PERCENT', '15'], b: ['FLAT', '100.00'], hub: ['FLAT', '10.00'], dfsp: ['PERCENT', '1'] },
+];
+const isTreasuryOnly = r => [...r.parties, r.hub_fee, r.dfsp_fee].every(x => Number(x.value) === 0);
+
 function ruleCell(r) {
   const p = (x, base) => (x.type === 'PERCENT' ? `${x.value}% of ${base}` : `${amt(x.value)} flat`);
   const a = r.parties.find(x => x.party === 'AGENCY'), b = r.parties.find(x => x.party === 'PARTNER');
+  if (isTreasuryOnly(r)) return h('div', { class: 'rule-cell' }, h('span', { class: 'ver' }, `v${r.version}`), h('span', {}, 'Treasury only (100%): N = G'));
   return h('div', { class: 'rule-cell' }, h('span', { class: 'ver' }, `v${r.version}`),
     h('span', {}, h('i', {}, 'A '), p(a, 'G')), h('span', {}, h('i', {}, 'B '), p(b, 'G')),
     h('span', {}, h('i', {}, 'Hub '), p(r.hub_fee, 'C')), h('span', {}, h('i', {}, 'DFSP '), p(r.dfsp_fee, 'C')));
@@ -846,8 +876,17 @@ async function editRule(svc) {
     aType: typeSel(pa.type), aVal: h('input', { value: pa.value || '' }), aAcc: h('input', { value: pa.account || '' }), aDfsp: h('input', { value: pa.dfsp || '' }), aPri: h('input', { value: pa.priority ?? 1 }),
     bType: typeSel(pb.type), bVal: h('input', { value: pb.value || '' }), bAcc: h('input', { value: pb.account || '' }), bDfsp: h('input', { value: pb.dfsp || '' }), bPri: h('input', { value: pb.priority ?? 2 }),
     hType: typeSel(cur?.hub_fee.type), hVal: h('input', { value: cur?.hub_fee.value || '' }), dType: typeSel(cur?.dfsp_fee.type), dVal: h('input', { value: cur?.dfsp_fee.value || '' }),
+    preset: h('select', { 'aria-label': 'Ready-made rule' }, h('option', { value: '' }, cur ? `Current version (v${cur.version})` : 'Blank'),
+      SPLIT_PRESETS.map(p => h('option', { value: p.id }, p.label))),
     tAcc: h('input', { value: cur?.treasury_account || '' }), tDfsp: h('input', { value: cur?.treasury_dfsp || '' }), eff: h('input', { type: 'datetime-local' }),
   };
+  const presetNote = h('span', { class: 'fhint' }, svc.payment_type === 'CUSTOMS' ? 'Customs payments: the mentors ask for Treasury only (100%).' : '');
+  f.preset.addEventListener('change', () => {
+    const p = SPLIT_PRESETS.find(x => x.id === f.preset.value);
+    const v = p || (cur ? { a: [pa.type, pa.value], b: [pb.type, pb.value], hub: [cur.hub_fee.type, cur.hub_fee.value], dfsp: [cur.dfsp_fee.type, cur.dfsp_fee.value] } : null);
+    if (v) [[f.aType, f.aVal, v.a], [f.bType, f.bVal, v.b], [f.hType, f.hVal, v.hub], [f.dType, f.dVal, v.dfsp]].forEach(([t, val, x]) => { t.value = x[0]; val.value = x[1]; });
+    presetNote.textContent = p ? `${p.label}: ${p.note} Change any value before saving if needed.` : '';
+  });
   const body = () => ({ parties: [
     { party: 'AGENCY', type: f.aType.value, value: f.aVal.value, account: f.aAcc.value, dfsp: f.aDfsp.value, priority: f.aPri.value },
     { party: 'PARTNER', type: f.bType.value, value: f.bVal.value, account: f.bAcc.value, dfsp: f.bDfsp.value, priority: f.bPri.value }],
@@ -861,6 +900,7 @@ async function editRule(svc) {
   }, d.out) }, 'Check rule');
   d = openDrawer({ title: `New rule version · ${svc.code}`, submitText: 'Save as new version', wide: true, extraButtons: [check],
     sections: [
+      fsec('Start from', fld('Ready-made rule', f.preset), presetNote),
       fsec('Collecting agency share (A)', fgrid(fld('Type', f.aType), fld('Value', f.aVal), fld('Priority', f.aPri)), fgrid(fld('Account', f.aAcc), fld('DFSP', f.aDfsp))),
       fsec('Service partner share (B)', fgrid(fld('Type', f.bType), fld('Value', f.bVal), fld('Priority', f.bPri)), fgrid(fld('Account', f.bAcc), fld('DFSP', f.bDfsp))),
       fsec('Fees, taken from C', fgrid(fld('Hub fee', f.hType), fld('Value', f.hVal)), fgrid(fld('DFSP fee commission', f.dType), fld('Value', f.dVal))),
@@ -948,6 +988,7 @@ async function viewP2gDistribution() {
 function ruleText(r) {
   const p = (x, base) => (x.type === 'PERCENT' ? `${x.value}% of ${base}` : `flat ${amt(x.value)}`);
   const a = r.parties.find(x => x.party === 'AGENCY'), b = r.parties.find(x => x.party === 'PARTNER');
+  if (isTreasuryOnly(r)) return `v${r.version}: Treasury only (100%), N = G`;
   return `v${r.version}: A ${p(a, 'G')} · B ${p(b, 'G')} · hub ${p(r.hub_fee, 'C')} · DFSP ${p(r.dfsp_fee, 'C')}`;
 }
 

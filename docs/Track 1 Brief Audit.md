@@ -16,6 +16,12 @@ Updated on 5 December 2026 after the live runs on the hackathon hub (DFSPs `team
 | P2G customs, USD 48.75, LRA-C-0001 | `01M93HRTH9VZ9AE2FGFGEP30A1` | COMMITTED, split matches brief 5.4 to the cent |
 | P2G licence, LRD 2,500.00, LRA-D-0001 | `01M93HT80X8JXGHWJVT86EXNCS` | COMMITTED, split matches brief 5.4 to the cent |
 | P2G-E1, E2, E3 and P2G-04 refusals | none | Each refused before any transfer; no new transfer in the hub; reference left unpaid |
+| G2P-E1, batch #4, invalid number 70000001 | none for row 2 | Row 2 failed at lookup, code 3204; row 1 (LRD 1.00) paid; PARTIALLY_COMPLETED |
+| G2P-E2, batch #5, LRD 1,000,001.00 | none | Held before any transfer, short by 6.00. Do not press "Re-check funds and run" on batch #5 |
+| P2G-E4, LRD 5,000,000.00 from wallet5 | none in the hub ledger | LRD 5,000,000.00 attempt at 22:19 UTC refused by Pivotal (code 5000, before the agency was asked for the fee); a USD 48.75 attempt at 22:23 UTC was refused the same way, so the cap is not proven as the reason. No transfer was recorded in the hub ledger (checked in the Operation Portal transfer list). |
+| P2G BIZ-REG USD 48.75, LRA-D-2203E2, tried once more at 23:09:20 UTC | `01M947G532H4WBWP9SZX9FYKQ0` (not committed) | Refused by Pivotal: HTTP 500, code 5000, inner code 3000 "Something went wrong", at the accept-party step, before our connector was asked for the fee. Reference unpaid. Customs USD 10.00 (LRA-C-125158) not tried. Asked the mentors |
+
+**Mentors' correction (evening of 5 December).** The revenue split applies only to domestic payments; a customs payment goes 100% to the government treasury. Rules stay configurable. Customs got rule version 2, Treasury only (100%), live from 22:14:00 UTC. LRA-C-0001 was split under customs rule v1 before the correction and keeps that record; v2 applies to customs payments committed after it (RS-07). Worked example 1 is now a domestic example (Business registration fee, BIZ-REG). New rule versions can start from a ready-made rule: Treasury only (100%), Worked example 1 or Worked example 2.
 
 Found during the live run and fixed: the hub does not pass the agency's refusal reason back to the payer, so the citizen saw only "timed out". Our agency connector now notes its reason and Sapo Wallet shows it (test "the citizen sees the agency reason even when the hub only times out"). Wallets at other DFSPs would still see only the timeout.
 
@@ -33,7 +39,7 @@ Found during the live run and fixed: the hub does not pass the agency's refusal 
 | ID | Mock | Live | Note |
 | --- | --- | --- | --- |
 | G2P-01 to G2P-04 | Done | Done | Portal only, no switch involved |
-| G2P-05 | Done | Done | The brief says the batch is created with status "Uploaded". The app validates on upload and shows Validated; the audit trail records UPLOADED first. Say this in the demo |
+| G2P-05 | Done | Done | The batch is created with status Uploaded, as the brief says; the maker then selects Validate file. API clients validate in the same call |
 | G2P-06, G2P-07 | Done | Done | Portal only |
 | G2P-08 | Done | Done (live) | One signed sendmoney per record. The brief requires explaining the choice: Pivotal has no bulk call. Transfers must be shown in the hub Operation Portal |
 | G2P-09 | Done | Partly | Live limit comes from `PIVOTAL_FUNDS_<CURRENCY>`, not the hub's net debit cap, unless the central ledger API is reachable. Copy the figure from the Operation Portal |
@@ -43,16 +49,16 @@ Found during the live run and fixed: the hub does not pass the agency's refusal 
 | G2P-16 | Done | Partly | The brief wants per-DFSP totals that agree with the hub settlement report for the window. Live uses one window named PIVOTAL. Show the hub's settlement report in the Operation Portal next to it |
 | G2P-17 | Done | Done | Insert-only audit table |
 | G2P-B1 to B4 | Done | B3 timing is on the mock only | |
-| G2P-E1 to E3 | Done | Ready, to prove | Not run live: they need an unregistered number, a rejecting wallet and a timeout on the hub |
+| G2P-E1 to E3 | Done | E1 and E2 done (live), E3 waiting on the mentors | E1 batch #4, code 3204 (Live G2P Exception Invalid Number.png); E2 batch #5 held (Live G2P Exception Insufficient Funds.png); do not press "Re-check funds and run" on batch #5 |
 | P2G-01 | Done | Partly (payments work live) | Live lookups are directed straight to the agency's DFSP, so no alias is registered in the hub's account lookup service. The brief's step 1 says "agency alias registered for lookup". Ask the mentors if directed lookup is acceptable |
 | P2G-02, P2G-03 | Done | Done (live) | Live P2G Customs Split.png, Live P2G Licence Split.png |
 | P2G-04 to P2G-08 | Done | Done (live) | P2G-04 Live P2G Exception Wrong Type.png; P2G-05 Live P2G Hub Licence Transfer.png; P2G-06 Live P2G Exception Wrong Amount.png; P2G-07 Live P2G Exception Already Paid.png; P2G-08 Live P2G Customs Receipt.png, Live P2G Licence Receipt.png |
 | RS-01 to RS-08, RS-10 | Done | Done (live) | Split engine is the same in both modes. Live splits on `01M93HRTH9VZ9AE2FGFGEP30A1` and `01M93HT80X8JXGHWJVT86EXNCS`; RS-06 the live database refused an UPDATE of a split row; RS-10 Live P2G Dashboard.png |
 | RS-09 | Done | Done (live) | The connector does not send the payer DFSP, so our citizen app records it (wallet5 on the live payments); a payment from another wallet shows "Via Mojaloop hub". Live P2G Customs Split.png |
 | RS-B1 | Done | Ready, to prove | |
-| RS-B2 | Not done | Not done | QR code on the payment notice (bonus) |
+| RS-B2 | Done | Ready, to prove | Payment notice with QR, Scan QR in Sapo Wallet. Checked at 390 px on the simulated switch (camera and photo). P2G Payment Notice QR Mobile.png, Citizen Wallet QR Filled.png, Citizen Wallet QR Confirm.png |
 | RS-B3 | Done | Done (live) | Live collections balance with the switch (Live P2G Dashboard.png). The "seed a mismatch" button works on the mock only |
-| P2G-E1 to E5 | Done | E1 to E3 done (live), E4 not run live, E5 portal only | E1 Live P2G Exception Unknown Reference.png; E2 Live P2G Exception Already Paid.png; E3 Live P2G Exception Wrong Amount.png; E4 needs a low-balance wallet5 number; E5 is the same in both modes |
+| P2G-E1 to E5 | Done | E1 to E3 done (live), E4 at wallet level and refused live, E5 portal only | E1 Live P2G Exception Unknown Reference.png; E2 Live P2G Exception Already Paid.png; E3 Live P2G Exception Wrong Amount.png; E4 P2G Exception Insufficient Funds Wallet.png and Live P2G Exception Insufficient Funds.png (LRD 5,000,000.00 attempt at 22:19 UTC refused by Pivotal (code 5000, before the agency was asked for the fee); a USD 48.75 attempt at 22:23 UTC was refused the same way, so the cap is not proven as the reason. No transfer was recorded in the hub ledger (checked in the Operation Portal transfer list).); E5 is the same in both modes |
 | CR-01 | Done | **Done (live)** | UC-1 team5 to wallet5; UC-2 citizen at wallet5, agency at team5. Live P2G Hub Customs Transfer.png, Live P2G Hub Licence Transfer.png, Live P2G Hub Positions After.png |
 | CR-03 | Done | Done | In this demo the citizen wallet simulator and the agency backend are the same app, so the wallet can show the agency's refusal reason. The hub does not forward that reason, so a wallet at another DFSP would see a general 'payment not completed, no money taken' message. Live P2G Exception Unknown Reference.png, Already Paid, Wrong Amount, Wrong Type |
 | CR-02, CR-04, CR-05, CR-07 | Done | Done | CR-02 live: LRA-C-0001 traces to 01a2471c-6a29-dfd2-a709-f07c1d618141 = Pivotal `01M93HRTH9VZ9AE2FGFGEP30A1` |

@@ -11,6 +11,7 @@ const { validateRule, computeSplit } = require('./splitEngine');
 const rep = require('./reports');
 const { toCsv } = require('../util/csv');
 const { parse } = require('csv-parse/sync');
+const QRCode = require('qrcode');
 
 const r = express.Router();
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -155,6 +156,74 @@ r.post('/obligations', rev, wrap(async (req, res) => {
     await audit(req.user.username, 'OBLIGATION_CREATED', 'payment', reference, { serviceId: s.id, amount: fmt(amount) });
     res.status(201).json(o);
   } catch (e) { if (e.code === '23505') throw new HttpError(409, 'Reference already exists'); throw e; }
+}));
+// ---------- Payment notice with QR code (RS-B2) ----------
+// The QR holds "GOPAY:<agency alias>:<reference>", for example GOPAY:LRA-CUS:LRA-C-0001. Sapo Wallet reads it to fill in
+// the agency, the payment type (from the alias) and the reference.
+const qrText = (alias, reference) => `GOPAY:${alias}:${reference}`;
+async function noticeData(req) {
+  const { rows: [o] } = await db.query(
+    `SELECT o.*, s.code AS service_code, s.name AS service_name, a.name AS agency_name,
+            (SELECT al.alias FROM agency_alias al WHERE al.agency_id=o.agency_id AND al.payment_type=o.payment_type ORDER BY al.alias LIMIT 1) AS alias
+       FROM payment_obligation o JOIN service s ON s.id=o.service_id JOIN agency a ON a.id=o.agency_id WHERE o.reference=$1`, [req.params.ref]);
+  if (!o) throw new HttpError(404, 'Not found');
+  assertAgency(req.user, o.agency_id);
+  if (!o.alias) throw new HttpError(409, 'Register an alias for this payment type first (P2G-01)');
+  return { o, text: qrText(o.alias, o.reference) };
+}
+r.get('/obligations/:ref/qr.svg', rev, wrap(async (req, res) => {
+  const { text } = await noticeData(req);
+  res.type('image/svg+xml').set('Cache-Control', 'no-store').send(await QRCode.toString(text, { type: 'svg', errorCorrectionLevel: 'M', margin: 2, color: { dark: '#001346', light: '#ffffff' } }));
+}));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+r.get('/obligations/:ref/notice', rev, wrap(async (req, res) => {
+  const { o, text } = await noticeData(req);
+  const svg = await QRCode.toString(text, { type: 'svg', errorCorrectionLevel: 'M', margin: 2, color: { dark: '#001346', light: '#ffffff' } });
+  const amount = Number(o.amount_due).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const typeName = o.payment_type === 'CUSTOMS' ? 'Customs' : 'Domestic';
+  res.type('html').set('Cache-Control', 'no-store').send(`<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Payment notice ${esc(o.reference)}</title>
+<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/notice.css"></head><body>
+<main class="notice">
+  <header><img src="/logo.png" alt="GoPay Liberia" width="150"><div><b>${esc(o.agency_name)}</b><span>Payment notice</span></div></header>
+  <h1>${esc(o.service_name)}</h1>
+  <div class="grid">
+    <dl>
+      <dt>Taxpayer</dt><dd>${esc(o.taxpayer_name)}</dd>
+      <dt>Payment type</dt><dd>${typeName}</dd>
+      <dt>Service</dt><dd>${esc(o.service_code)} · ${esc(o.service_name)}</dd>
+      <dt>Reference</dt><dd class="mono">${esc(o.reference)}</dd>
+      <dt>Agency alias</dt><dd class="mono">${esc(o.alias)}</dd>
+      <dt>Amount due</dt><dd class="amt">${esc(o.currency)} ${amount}</dd>
+      <dt>Status</dt><dd>${esc(o.status)}</dd>
+    </dl>
+    <figure>${svg}<figcaption>Scan with your wallet: Pay government, then Scan QR</figcaption></figure>
+  </div>
+  <section class="how"><h2>How to pay</h2><ol>
+    <li>Open your mobile money or bank app and choose <b>Pay government</b>.</li>
+    <li>Tap <b>Scan QR</b> and point the camera at this code, or choose ${esc(o.agency_name)}, ${typeName.toLowerCase()} and type the reference <b class="mono">${esc(o.reference)}</b>.</li>
+    <li>Check the name and amount, then confirm. Keep your receipt.</li></ol></section>
+  <p class="foot">Issued ${new Date(o.created_at).toISOString().slice(0, 10)} · GoPay Liberia on the national payment switch (Mojaloop)</p>
+  <p class="print"><button onclick="window.print()">Print notice</button></p>
+</main></body></html>`);
+}));
+
+// Cancel an unpaid reference so it can no longer be paid (for example a test reference). It stays in the records.
+r.post('/obligations/:ref/cancel', rev, wrap(async (req, res) => {
+  const reason = String(req.body?.reason || '').trim();
+  if (reason.length < 3) throw new HttpError(400, 'Give a reason for cancelling');
+  const out = await db.tx(async c => {
+    const { rows: [o] } = await c.query('SELECT * FROM payment_obligation WHERE reference=$1 FOR UPDATE', [req.params.ref]);
+    if (!o) throw new HttpError(404, 'Not found');
+    assertAgency(req.user, o.agency_id);
+    const busy = o.status === 'RESERVED' && o.reserved_until && new Date(o.reserved_until) > new Date();
+    if (o.status !== 'UNPAID' && !(o.status === 'RESERVED' && !busy)) throw new HttpError(409, o.status === 'PAID' ? 'A paid reference cannot be cancelled' : o.status === 'CANCELLED' ? 'This reference is already cancelled' : 'A payment for this reference is in progress');
+    const { rows: [u] } = await c.query(`UPDATE payment_obligation SET status='CANCELLED', reserved_transfer_id=NULL, reserved_until=NULL,
+      cancelled_at=now(), cancelled_by=$2, cancel_reason=$3 WHERE reference=$1 RETURNING *`, [o.reference, req.user.username, reason]);
+    await audit(req.user.username, 'OBLIGATION_CANCELLED', 'payment', o.reference, { reason }, c);
+    return u;
+  });
+  res.json(out);
 }));
 r.get('/obligations/:ref/receipts', rev, wrap(async (req, res) => {
   const { rows: [o] } = await db.query('SELECT agency_id FROM payment_obligation WHERE reference=$1', [req.params.ref]);

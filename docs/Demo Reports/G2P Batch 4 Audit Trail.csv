@@ -1,0 +1,7 @@
+actor,action,details,at
+mof.maker,UPLOADED,"{""rows"":2,""fileName"":""live exception invalid number.csv""}",2026-12-05T22:00:48.793Z
+mof.maker,VALIDATED,"{""status"":""VALIDATED"",""errorCount"":0,""fileErrors"":[],""validCount"":2}",2026-12-05T22:01:00.013Z
+mof.maker,SUBMITTED,,2026-12-05T22:01:00.055Z
+mof.checker,APPROVED,,2026-12-05T22:01:08.148Z
+mof.checker,EXECUTION_STARTED,"{""ok"":true,""lines"":[{""ndc"":""1000000.00"",""source"":""PIVOTAL_FUNDS_LRD setting (1000000.00, copied from the hub Operation Portal: net debit cap minus current position), minus 4.00 GoPay has sent from this app. No hub API gives this figure to the app"",""currency"":""LRD"",""position"":""4.00"",""required"":""2.00"",""available"":""999996.00"",""payerDfsp"":""team5"",""shortfall"":""0.00""}]}",2026-12-05T22:01:08.160Z
+system,EXECUTION_FINISHED,"{""failed"":1,""status"":""PARTIALLY_COMPLETED"",""completed"":1}",2026-12-05T22:01:25.384Z

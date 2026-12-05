@@ -89,3 +89,16 @@ test('G2P-06 control totals must match the file', () => {
   const v = validateBatch([r], { count: 2, totals: { USD: '11.00' } }, { currencies: ['USD'] });
   assert.equal(v.fileErrors.length, 2);
 });
+
+// Mentor correction: customs payments go 100% to the treasury. The engine accepts all-zero shares and fees (configurable).
+const treasuryOnly = { ...ex1, parties: ex1.parties.map(p => ({ ...p, type: 'PERCENT', value: '0' })),
+  hub_fee: { type: 'PERCENT', value: '0' }, dfsp_fee: { type: 'PERCENT', value: '0' } };
+test('RS-01 customs treasury-only rule: A, B, hub fee and DFSP commission 0, so N = G exactly', () => {
+  assert.deepEqual(validateRule(treasuryOnly, { fee_mode: 'VARIABLE' }), []);
+  assert.deepEqual(validateRule(treasuryOnly, { fee_mode: 'FIXED', fixed_amount: '120.00' }), []);
+  const s = computeSplit('120.00', treasuryOnly);
+  assert.deepEqual([s.agencyShare, s.partnerShare, s.netGovernment, s.hubFee, s.dfspFee, s.treasuryShare, s.reviewFlag], ['0.00', '0.00', '120.00', '0.00', '0.00', '120.00', false]);
+  for (const g of ['0.01', '48.75', '1234567.89']) assert.equal(computeSplit(g, treasuryOnly).treasuryShare, g);
+  // Still exactly one remainder party: the treasury
+  assert.match(validateRule({ ...treasuryOnly, treasury_account: '' }, { fee_mode: 'VARIABLE' }).join(), /remainder/);
+});

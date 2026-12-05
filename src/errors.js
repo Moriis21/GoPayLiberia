@@ -21,10 +21,13 @@ const MESSAGES = {
   'APP-REF-UNKNOWN': 'This reference was not found. Check the number on your payment notice.',
   'APP-REF-PAID': 'This reference has already been paid.',
   'APP-REF-TYPE': 'This reference does not belong to the payment type you chose.',
+  'APP-REF-CANCELLED': 'This reference was cancelled by the agency. Ask the agency for a new payment notice.',
   'APP-REF-BUSY': 'A payment for this reference is already in progress. Please wait a few minutes.',
   'APP-AMOUNT-MISMATCH': 'The amount does not match the amount due for this reference.',
   'APP-CURRENCY-MISMATCH': 'The currency does not match the currency of this reference.',
   'APP-INSUFFICIENT-BALANCE': 'Your account does not have enough money for this payment.',
+  // The switch stopped the transfer and gave no reason code (seen live: Pivotal state ABORTED with no error).
+  'APP-HUB-ABORTED': 'The payment network did not accept this payment (for example, a limit was reached).',
 };
 
 function plainMessage(code, fallback) {

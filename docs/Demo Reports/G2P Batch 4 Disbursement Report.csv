@@ -1,0 +1,3 @@
+Row,Beneficiary,Beneficiary ID,ID type,Identifier,Payee DFSP,Amount,Currency,Transfer ID,Status,Error code,Error reason,Completed at
+1,Test Payee,TP-0001,MSISDN,89898989,wallet5,1.00,LRD,01a24839-a909-8208-3a0d-24edf4c30e13,COMPLETED,,,2026-12-05T22:01:25.370Z
+2,Unregistered Number,TP-0002,MSISDN,70000001,wallet5,1.00,LRD,fe92701b-14b4-40f2-ac9f-74ae94e3042a,FAILED,3204,"This mobile number or reference is not registered. Switch says: Payment is not successful. Please contact your service provider. | Party with the provided identifier, identifier type, and optional sub id or type was not found.",

@@ -63,6 +63,9 @@ const config = {
     // Funds the government may disburse per currency (G2P-09) when the hub admin API is not reachable
     funds: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^PIVOTAL_FUNDS_[A-Z]{3}$/.test(k))
       .map(([k, v]) => [k.slice(-3), v])),
+    // Optional: when the PIVOTAL_FUNDS figures were read from the Operation Portal (ISO time). Only GoPay payments
+    // sent after this time are taken off them. Without it, every GoPay payment is taken off.
+    fundsAt: process.env.PIVOTAL_FUNDS_AT || '',
     // Optional comma separated list of addresses allowed to call /pivotal-backend
     // Optional secret path segment the connector must use (recommended behind a tunnel such as ngrok)
     backendToken: process.env.PIVOTAL_BACKEND_TOKEN || '',

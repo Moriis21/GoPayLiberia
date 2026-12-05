@@ -34,6 +34,12 @@ tr.clickable { cursor: pointer; } tr.clickable:hover { background: #f5f9fd; }
 .tablewrap { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); }
 .st { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .st-COMPLETED, .st-PAID, .st-VALIDATED, .st-ACTIVE, .st-APPROVED, .st-SETTLED, .st-match { background: #dcf3e5; color: var(--ok); }
+.st-UPLOADED { background: #e6efff; color: var(--info); }
+.st-CANCELLED { background: #eceff3; color: #4b5565; }
+.notice-box { display: flex; gap: 14px; align-items: center; margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.notice-box img { flex: none; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.notice-box p { margin: 4px 0 8px; }
+.cancel-box { margin-top: 12px; } .cancel-box summary { cursor: pointer; color: var(--bad); font-weight: 600; font-size: 13px; }
 .st-FAILED, .st-REJECTED, .st-REJECTED_AT_VALIDATION, .st-VALIDATION_ERRORS, .st-mismatch { background: #fde4e1; color: var(--bad); }
 .st-HELD_INSUFFICIENT_FUNDS, .st-PARTIALLY_COMPLETED, .st-RESERVED, .st-PENDING_APPROVAL, .st-CLOSED, .st-SCHEDULED { background: #fff1d6; color: var(--warn); }
 .st-IN_PROGRESS, .st-EXECUTING, .st-OPEN, .st-UNPAID { background: #e1ecfd; color: var(--info); }

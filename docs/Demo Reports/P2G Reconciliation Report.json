@@ -1,0 +1,26 @@
+{
+  "period": {
+    "from": null,
+    "to": null
+  },
+  "lines": [
+    {
+      "currency": "LRD",
+      "totalG": "2501.00",
+      "hubCommitted": "2501.00",
+      "differenceVsHub": "0.00",
+      "distributionsPlusFees": "2501.00",
+      "differenceVsG": "0.00"
+    },
+    {
+      "currency": "USD",
+      "totalG": "48.75",
+      "hubCommitted": "48.75",
+      "differenceVsHub": "0.00",
+      "distributionsPlusFees": "48.75",
+      "differenceVsG": "0.00"
+    }
+  ],
+  "differences": [],
+  "matched": true
+}

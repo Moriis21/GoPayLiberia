@@ -1,0 +1,3 @@
+row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description
+1,Test Payee,TP-0001,MSISDN,89898989,wallet5,1.00,LRD,GoPay live exception E1 good row
+2,Unregistered Number,TP-0002,MSISDN,70000001,wallet5,1.00,LRD,GoPay live exception E1 unregistered number

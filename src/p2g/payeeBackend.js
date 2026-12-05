@@ -61,6 +61,7 @@ async function findObligation(alias, reference, client = db) {
 const reservationLive = o => o.status === 'RESERVED' && o.reserved_until && new Date(o.reserved_until) > new Date();
 
 function payable(o, transferId) {
+  if (o.status === 'CANCELLED') return fail('3204', 'APP-REF-CANCELLED', 'Reference was cancelled by the agency');
   if (o.status === 'PAID') return fail('5104', 'APP-REF-PAID', `Reference already paid on ${new Date(o.paid_at).toISOString().slice(0, 10)}`);
   if (reservationLive(o) && o.reserved_transfer_id !== transferId) return fail('5104', 'APP-REF-BUSY', 'A payment for this reference is in progress');
   return null;

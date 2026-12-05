@@ -17,7 +17,7 @@ function failReason(res) {
 }
 
 const BATCH = {
-  VALIDATED: 'VALIDATED', VALIDATION_ERRORS: 'VALIDATION_ERRORS', PENDING: 'PENDING_APPROVAL', REJECTED: 'REJECTED',
+  UPLOADED: 'UPLOADED', VALIDATED: 'VALIDATED', VALIDATION_ERRORS: 'VALIDATION_ERRORS', PENDING: 'PENDING_APPROVAL', REJECTED: 'REJECTED',
   APPROVED: 'APPROVED', SCHEDULED: 'SCHEDULED', HELD: 'HELD_INSUFFICIENT_FUNDS', EXECUTING: 'EXECUTING',
   COMPLETED: 'COMPLETED', PARTIAL: 'PARTIALLY_COMPLETED', FAILED: 'FAILED',
 };
@@ -55,7 +55,7 @@ async function parentContext(parentBatchId, agencyId) {
   return { batchId: parentBatchId, records: recs.rows, alreadyResubmitted: new Set(used.rows.map(r => r.source_record_id)) };
 }
 
-// G2P-05 / G2P-06: create the batch, then validate every row.
+// G2P-05: the batch is created with status UPLOADED (the file is stored, nothing is checked yet).
 async function createBatch(user, { programme, period, controlCount, controlTotals, parsed, fileName, mapping, parentBatchId, scheduledAt }) {
   if (!programme || !period) throw new HttpError(400, 'Programme name and payment period are required');
   if (controlCount === undefined || controlCount === '' || isNaN(Number(controlCount))) throw new HttpError(400, 'Control count is required');
@@ -66,19 +66,36 @@ async function createBatch(user, { programme, period, controlCount, controlTotal
   const agency = await getAgency(user.agencyId);
   const mapped = applyMapping(parsed, mapping);
   if (mapped.missing.length) throw new HttpError(400, `The file is missing columns: ${mapped.missing.join(', ')}. Use the template or map the columns.`, 'MAPPING', { headers: parsed.headers, missing: mapped.missing });
-  const parent = parentBatchId ? await parentContext(Number(parentBatchId), agency.id) : undefined;
-  const v = validateBatch(mapped.rows, { count: controlCount, totals }, agency, { knownDfsps: await knownDfsps(), parent });
+  if (parentBatchId) await parentContext(Number(parentBatchId), agency.id);   // refuse a wrong original batch at upload
 
   return db.tx(async c => {
-    const status = v.fileErrors.length || v.errorCount ? BATCH.VALIDATION_ERRORS : BATCH.VALIDATED;
-    const summary = { fileErrors: v.fileErrors, fileTotals: v.fileTotals, validCount: v.validCount, errorCount: v.errorCount,
-      excluded: false, mapping: mapped.mapping };
+    const summary = { stage: 'UPLOADED', rowCount: mapped.rows.length, mapping: mapped.mapping, upload: { rows: mapped.rows } };
     const { rows: [b] } = await c.query(
       `INSERT INTO batch (agency_id, parent_batch_id, programme, period, control_count, control_totals, file_name, status,
                           validation_summary, scheduled_at, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-      [agency.id, parentBatchId || null, programme, period, Number(controlCount), JSON.stringify(totals), fileName, status,
+      [agency.id, parentBatchId || null, programme, period, Number(controlCount), JSON.stringify(totals), fileName, BATCH.UPLOADED,
         JSON.stringify(summary), scheduledAt || null, user.username]);
+    await audit(user.username, 'UPLOADED', 'batch', b.id, { fileName, rows: mapped.rows.length, parentBatchId }, c);
+    return b;
+  });
+}
+
+// G2P-05 / G2P-06: validate every row of an UPLOADED batch. The batch moves to VALIDATED, or to
+// VALIDATION_ERRORS with each error against its row.
+async function validateUploaded(user, id) {
+  const b = await getBatch(id, user);
+  if (b.status !== BATCH.UPLOADED) throw new HttpError(409, 'Only an uploaded batch can be validated');
+  const rowsIn = b.validation_summary?.upload?.rows || [];
+  const agency = await getAgency(b.agency_id);
+  const parent = b.parent_batch_id ? await parentContext(b.parent_batch_id, agency.id) : undefined;
+  const v = validateBatch(rowsIn, { count: b.control_count, totals: b.control_totals }, agency, { knownDfsps: await knownDfsps(), parent });
+  return db.tx(async c => {
+    const lock = await c.query('SELECT id FROM batch WHERE id=$1 AND status=$2 FOR UPDATE', [id, BATCH.UPLOADED]);
+    if (!lock.rowCount) throw new HttpError(409, 'This batch was already validated');
+    const status = v.fileErrors.length || v.errorCount ? BATCH.VALIDATION_ERRORS : BATCH.VALIDATED;
+    const summary = { fileErrors: v.fileErrors, fileTotals: v.fileTotals, validCount: v.validCount, errorCount: v.errorCount,
+      excluded: false, mapping: b.validation_summary?.mapping };
     for (const r of v.rows) {
       const ok = !r.errors.length;
       await c.query(
@@ -89,9 +106,9 @@ async function createBatch(user, { programme, period, controlCount, controlTotal
           ok ? r.amount : null, r.currency || null, r.description, JSON.stringify(r._source), ok ? 'VALIDATED' : 'REJECTED_AT_VALIDATION',
           ok ? null : JSON.stringify(r.errors), r.sourceRecordId]);
     }
-    await audit(user.username, 'UPLOADED', 'batch', b.id, { fileName, rows: v.rows.length, parentBatchId }, c);
-    await audit('system', 'VALIDATED', 'batch', b.id, { status, validCount: v.validCount, errorCount: v.errorCount, fileErrors: v.fileErrors }, c);
-    return b;
+    await c.query('UPDATE batch SET status=$1, validation_summary=$2 WHERE id=$3', [status, JSON.stringify(summary), id]);
+    await audit(user.username, 'VALIDATED', 'batch', b.id, { status, validCount: v.validCount, errorCount: v.errorCount, fileErrors: v.fileErrors }, c);
+    return status;
   });
 }
 
@@ -142,6 +159,7 @@ async function fundsCheck(id) {
   for (const r of rows) {
     const liq = await ml.getLiquidity(b.payer_dfsp_id, r.currency);
     lines.push({ currency: r.currency, required: fmt(r.total), available: liq.available, ndc: liq.ndc, position: liq.position,
+      source: liq.source || '', payerDfsp: b.payer_dfsp_id,
       shortfall: D(r.total).gt(liq.available) ? fmt(D(r.total).minus(liq.available)) : '0.00' });
   }
   return { ok: lines.every(l => l.shortfall === '0.00'), lines };
@@ -223,5 +241,5 @@ function startScheduler() {
   return setInterval(tick, 15000).unref();
 }
 
-module.exports = { BATCH, getBatch, createBatch, excludeInvalid, submit, decide, fundsCheck, startExecution, retryHeld,
+module.exports = { BATCH, getBatch, createBatch, validateUploaded, excludeInvalid, submit, decide, fundsCheck, startExecution, retryHeld,
   execute, finalize, startScheduler, knownDfsps };

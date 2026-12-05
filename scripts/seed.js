@@ -39,6 +39,8 @@ async function seedMockHub() {
   parties.push(['MSISDN', '231555000001', 'citizen-dfsp', 'Fatu Kamara', { USD: '500.00', LRD: '50000.00' }, null]);
   parties.push(['MSISDN', '231555000002', 'citizen-dfsp', 'Musu Flomo', { USD: '5.00', LRD: '100.00' }, null]);
   parties.push(['MSISDN', '231555000003', 'citizen-dfsp', 'Varney Doe', { USD: '300.00', LRD: '30000.00' }, 'TIMEOUT']);
+  // Practice wallet the simulated switch stops with no reason code (P2G-E4 as seen on the live hub).
+  parties.push(['MSISDN', '231555000004', 'citizen-dfsp', 'Kebeh Tarr', { USD: '9000000.00', LRD: '9000000.00' }, 'HUB_ABORT']);
   // Accounts for government funding, revenue distribution (RS-B1)
   parties.push(['BUSINESS', 'MOF-PAYROLL', 'gov-payer-dfsp', 'Ministry of Finance Payroll Account', null, null]);
   parties.push(['ACCOUNT_ID', 'LRA-REVENUE-01', 'agency-dfsp', 'LRA Revenue Account', null, null]);

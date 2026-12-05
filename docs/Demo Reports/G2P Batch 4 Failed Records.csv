@@ -1,0 +1,2 @@
+row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description,failure_reason
+2,Unregistered Number,TP-0002,MSISDN,70000001,wallet5,1.00,LRD,GoPay live exception E1 unregistered number,"3204: This mobile number or reference is not registered. Switch says: Payment is not successful. Please contact your service provider. | Party with the provided identifier, identifier type, and optional sub id or type was not found."

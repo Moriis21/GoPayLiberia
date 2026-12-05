@@ -144,7 +144,7 @@ function chooseAgency() {
 }
 
 // Step 2: enter the payment reference, then look it up through the switch.
-function enterRef(error) {
+function enterRef(error, note) {
   const biller = C.billers.find(b => b.alias === C.alias) || C.billers.find(b => b.payment_type === C.type);
   if (!biller) return chooseAgency();
   C.alias = biller.alias;
@@ -159,6 +159,7 @@ function enterRef(error) {
     out.scrollIntoView({ block: 'nearest' });
   };
   if (error) fail(error);
+  if (note) put(out, h('div', { class: 'sw-status ok', role: 'status' }, lucide('circleCheck'), note));
   const go = async e => {
     e.preventDefault();
     busy(submit, 'Checking…');
@@ -173,13 +174,121 @@ function enterRef(error) {
     h('div', { class: 'sw-chip' }, h('span', { class: 'ic' }, lucide(typeIcon(C.type))),
       h('span', { class: 'tx' }, h('b', {}, cleanName(biller.agency_name)), h('small', {}, typeLabel(C.type))),
       h('button', { class: 'btn ghost', type: 'button', onclick: chooseAgency }, 'Change')),
+    h('button', { class: 'btn sw-scan-btn', type: 'button', onclick: scanQr }, lucide('scanQr'), 'Scan QR on your notice'),
+    h('p', { class: 'sw-or' }, h('span', {}, 'or type it')),
     h('form', { onsubmit: go, novalidate: true },
       h('div', { class: 'sw-field' }, h('label', { for: 'ref' }, 'Payment reference'), ref,
         h('p', { class: 'sw-hint', id: 'ref-hint' }, 'Printed on your assessment or payment notice. Format: ', h('code', {}, example))),
       submit),
     out,
   ] });
-  if (!error) ref.focus({ preventScroll: true });
+  if (!error && !note) ref.focus({ preventScroll: true });
+}
+
+// ---------- Scan QR (RS-B2) ----------
+// The payment notice QR holds "GOPAY:<agency alias>:<reference>". Scanning fills in the agency, the payment type
+// (from the alias) and the reference; the citizen still checks the bill before paying. Typing stays available.
+const QR_RE = /^GOPAY:([A-Z0-9-]{2,40}):([A-Z0-9-]{4,32})$/i;
+function useQr(text) {
+  const m = QR_RE.exec(String(text || '').trim());
+  if (!m) return 'This QR code is not a GoPay payment notice.';
+  const b = C.billers.find(x => x.alias.toUpperCase() === m[1].toUpperCase());
+  if (!b) return 'This notice is for an agency this wallet cannot pay yet.';
+  C.alias = b.alias; C.type = b.payment_type; C.bill = { alias: b.alias, reference: m[2].toUpperCase() };
+  enterRef(null, `Filled in from the QR code: ${cleanName(b.agency_name)}, ${typeLabel(b.payment_type).toLowerCase()}, reference ${m[2].toUpperCase()}. Check it and tap Find my bill.`);
+  return null;
+}
+let qrLib = null;
+function loadQrLib() {
+  qrLib = qrLib || new Promise((resolve, reject) => {
+    const s = document.createElement('script'); s.src = '/qr%20reader.js';
+    s.onload = () => resolve(window.jsQR); s.onerror = () => reject(new Error('The QR reader could not be loaded'));
+    document.head.appendChild(s);
+  });
+  return qrLib;
+}
+// Returns a function that reads a QR code from a video frame or an image, or null when none is found.
+async function qrDecoder() {
+  if ('BarcodeDetector' in window) {
+    try {
+      if ((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+        const d = new BarcodeDetector({ formats: ['qr_code'] });
+        return async src => ((await d.detect(src))[0] || {}).rawValue || null;
+      }
+    } catch { /* use the bundled reader */ }
+  }
+  const jsQR = await loadQrLib();
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+  return async src => {
+    const w = src.videoWidth || src.width, ht = src.videoHeight || src.height;
+    if (!w || !ht) return null;
+    const k = Math.min(1, 900 / Math.max(w, ht));
+    cv.width = Math.round(w * k); cv.height = Math.round(ht * k);
+    ctx.drawImage(src, 0, 0, cv.width, cv.height);
+    const img = ctx.getImageData(0, 0, cv.width, cv.height);
+    return (jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' }) || {}).data || null;
+  };
+}
+function scanQr() {
+  let stream = null, stopped = false;
+  const stop = () => { stopped = true; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+  const back = () => { stop(); enterRef(); };
+  const video = h('video', { playsinline: '', muted: '', autoplay: '', 'aria-label': 'Camera view' });
+  const view = h('div', { class: 'sw-scan' }, video, h('span', { class: 'frame', 'aria-hidden': 'true' }));
+  const out = h('div');
+  const showErr = text => put(out, errorBox(text));
+  const photo = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sw-file', id: 'qr-photo',
+    onchange: async () => {
+      const file = photo.files && photo.files[0]; if (!file) return;
+      put(out, statusBox('Reading the QR code…'));
+      try {
+        const decode = await qrDecoder();
+        const bmp = await createImageBitmap(file);
+        const text = await decode(bmp);
+        if (!text) return showErr('No QR code found in that photo. Hold the notice flat, fill the frame with the code and try again.');
+        const problem = useQr(text); if (problem) showErr(problem); else stop();
+      } catch (e) { showErr(e.message || 'The photo could not be read.'); }
+      photo.value = '';
+    } });
+  screen({ back, title: 'Scan QR', body: [
+    h('h1', {}, 'Scan the QR on your notice'),
+    h('p', { class: 'lead' }, 'Point the camera at the square code on your payment notice. It fills in the agency, payment type and reference.'),
+    view, out,
+    h('label', { class: 'btn', for: 'qr-photo' }, lucide('image'), 'Take a photo of the QR instead'), photo,
+    h('button', { class: 'btn ghost', type: 'button', onclick: back }, 'Type the reference instead'),
+  ] });
+  (async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) {
+      view.classList.add('off');
+      return put(out, h('div', { class: 'sw-status' }, lucide('camera'), 'The live camera needs a secure (https) address. Take a photo of the QR instead, or type the reference.'));
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (stopped) return stop();
+      video.srcObject = stream; await video.play();
+    } catch (e) {
+      view.classList.add('off');
+      return put(out, h('div', { class: 'sw-status' }, lucide('camera'), e && e.name === 'NotAllowedError'
+        ? 'Camera access was not allowed. Take a photo of the QR instead, or type the reference.'
+        : 'No camera is available. Take a photo of the QR instead, or type the reference.'));
+    }
+    let decode;
+    try { decode = await qrDecoder(); } catch (e) { return showErr(e.message); }
+    let lastBad = '';
+    const tick = async () => {
+      if (stopped || !document.body.contains(video)) return stop();
+      try {
+        const text = video.readyState >= 2 ? await decode(video) : null;
+        if (text && text !== lastBad) {
+          const problem = useQr(text);
+          if (!problem) return stop();
+          lastBad = text; showErr(problem);
+        }
+      } catch { /* keep scanning */ }
+      setTimeout(tick, 200);
+    };
+    tick();
+  })();
 }
 
 // Step 3: check the bill the hub returned, then confirm and pay.

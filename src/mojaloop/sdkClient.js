@@ -57,7 +57,8 @@ async function getLiquidity(fspId, currency) {
   const ndc = (limits.body || []).find(l => l.currency === currency && l.limit?.type === 'NET_DEBIT_CAP')?.limit?.value ?? 0;
   const posList = Array.isArray(positions.body) ? positions.body : [positions.body];
   const position = posList.find(p => p?.currency === currency)?.value ?? 0;
-  return { ndc: fmt(ndc), position: fmt(position), available: fmt(D(ndc).minus(position)) };
+  return { ndc: fmt(ndc), position: fmt(position), available: fmt(D(ndc).minus(position)),
+    source: 'Hub central ledger admin API: net debit cap minus current position, read now', live: true };
 }
 
 // ---------- Single transfer via SDK outbound POST /transfers ----------

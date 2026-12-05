@@ -7,6 +7,17 @@
 .sw-page { --sw-text: "Figtree", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; --sw-display: "Sora", "Figtree", "Segoe UI", system-ui, sans-serif;
   font-family: var(--sw-text); font-feature-settings: normal; }
 .sw-page button, .sw-page input, .sw-page select, .sw-page textarea, .sw-page summary { font-family: var(--sw-text); }
+/* Scan QR (RS-B2) */
+.sw-scan-btn { margin: 4px 0 0 !important; }
+.sw-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; color: var(--sw-muted); font-size: 13px; }
+.sw-or::before, .sw-or::after { content: ""; flex: 1; height: 1px; background: var(--sw-line); }
+.sw-scan { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 52vh; border-radius: 18px; overflow: hidden; background: #0B2B22; margin: 4px 0 14px; }
+.sw-scan video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sw-scan .frame { position: absolute; inset: 16%; border: 3px solid rgba(255,255,255,.92); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0,0,0,.28); }
+.sw-scan.off { aspect-ratio: auto; height: 0; margin: 0; }
+.sw-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sw-page label.btn { display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; margin-top: 12px; }
+.sw-status.ok { background: #E3F4EC; color: var(--sw-deep); }
 /* Amounts line up digit for digit. */
 .sw-page .big, .sw-balance .v, .sw-balance .s, .sw-item .amt, .sw-rows dd, .sw-page input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
 /* Sapo Wallet: the citizen's own wallet app (fictional brand), paying a government fee. Mobile first. */

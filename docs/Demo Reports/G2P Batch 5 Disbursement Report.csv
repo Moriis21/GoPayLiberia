@@ -1,0 +1,2 @@
+Row,Beneficiary,Beneficiary ID,ID type,Identifier,Payee DFSP,Amount,Currency,Transfer ID,Status,Error code,Error reason,Completed at
+1,Test Payee,TP-0001,MSISDN,89898989,wallet5,1000001.00,LRD,74f1ae03-6b50-4c33-b995-d8beadd69684,VALIDATED,,,
