@@ -4,7 +4,7 @@
 
 Status of every requirement in the Track 1 brief. **Where to see it** points to the demo step, the screen, and the automated test (`test/e2e.test.js`, `test/unit.test.js`).
 
-Status key: **Done** means it works end to end against the built-in mock hub and is covered by a test unless noted. **Partly** means it is built but needs the provided Mojaloop environment to show it in full. Pivotal mode is tested against a local stand in for the Pivotal API; the live run needs our DFSP IDs and keys.
+Status key: **Done** means it works end to end against the built-in mock hub and is covered by a test unless noted. **Partly** means it is built but needs the provided Mojaloop environment to show it in full. **Live** means it was shown on the hackathon Mojaloop hub through Pivotal on 5 December 2026. The G2P hub screenshots named below are kept in the team's evidence folder, not in this repository.
 
 ## UC-1: G2P bulk disbursement
 
@@ -17,7 +17,7 @@ Status key: **Done** means it works end to end against the built-in mock hub and
 | G2P-05 | Done | New payment batch form (programme, period, control count, totals per currency) |
 | G2P-06 | Done | D-02 · upload `data/payroll-nov-2026-BAD.csv` · test "D-02", unit "G2P-06" |
 | G2P-07 | Done | D-03 · the maker cannot approve; the checker cannot approve a batch they uploaded or submitted; rejection needs a reason |
-| G2P-08 | Done (mock and pivotal) | Mock: lookup, bulk quote, bulk transfer per payee DFSP. Pivotal: one signed sendmoney per record with party, quote and transfer stages · test "G2P through Pivotal" |
+| G2P-08 | Done (mock and live) | Mock: lookup, bulk quote, bulk transfer per payee DFSP. Pivotal: one signed sendmoney per record with party, quote and transfer stages · test "G2P through Pivotal". Live batch of 3: `01M934S2W8G1KJSBFJ3RGR3QX6`, `01M934S2W2YAPA60K1VT6SGJ2R`, `01M934SEB704B8TWC6BG6CC566` (Live Batch Hub Transfer List.jpg) |
 | G2P-09 | Done (mock) · Partly (pivotal) | D-03 · upload `data/pension-arrears-OVER-LIMIT.csv` · test "G2P-E2". In pivotal mode the limit is `PIVOTAL_FUNDS_<CURRENCY>` (set it from the position shown in the hub Operation Portal) unless the central ledger API is reachable |
 | G2P-10 | Done | D-04 · Export failed records → Resubmit corrected records (linked batch; rows already paid are refused) · test "D-04" |
 | G2P-11 | Done | Batch → Records tab (status, Mojaloop code, plain-language reason) |
@@ -37,39 +37,45 @@ Status key: **Done** means it works end to end against the built-in mock hub and
 
 ## UC-2: P2G collection with revenue split
 
-| ID | Status | Where to see it |
-| --- | --- | --- |
-| P2G-01 | Done (mock and pivotal) | Aliases `LRA-DOM` / `LRA-CUS`. Pivotal: the reference is the payee ID (`LRAC0001`) at the agency's collection DFSP, answered by `/pivotal-backend/find_user_quote` · test "P2G through Pivotal" |
-| P2G-02 | Done | Services and split rules screen |
-| P2G-03 | Done | Payment references screen |
-| P2G-04 | Done | `/citizen` (phone layout); a reference from the wrong payment type is refused · test "D-07". In pivotal mode the alias travels in the payee ID (`LRACUSLRAC0001`) and the agency backend refuses the wrong type · test "P2G through Pivotal" |
-| P2G-05 | Done | `paymentReference` in quote and transfer extensions and the transfer note; see Trace · test "D-06" |
-| P2G-06 | Done | Citizen app → "Test only: let me change the amount" → refused at quote · test "D-07" |
-| P2G-07 | Done | Pay the same reference twice · test "D-07" |
-| P2G-08 | Done | Citizen receipt screen; agency receipts under Payment references (select a paid row) |
-| RS-01 | Done | Services and split rules → select a service |
-| RS-02 | Done | Try A = 100%, B = 10% → refused · unit tests "RS-02" |
-| RS-03 | Done | Hub fee and DFSP fee: flat or % of C |
-| RS-04 | Done | Both worked examples match to the cent · unit "RS-04", test "D-06". For the judges' official test set: Reports → Test set (RS-04), upload the CSV, each line shows Match or Mismatch · example `data/split test set example.csv` · test "RS-04 official test set" |
-| RS-05 | Done | Failed payments leave no split record · test "D-07" |
-| RS-06 | Done | `split_record` is insert-only (database trigger); Reports → split report |
-| RS-07 | Done | Save a new rule version; earlier payments keep version 1 · test "D-07" |
-| RS-08 | Done | Reports → Transaction split report (filters + CSV) |
-| RS-09 | Done (mock) · Partly (pivotal) | Reports → Distribution report (per party, hub fees, DFSP fees per payer DFSP). In pivotal mode `credit_amount` does not carry the payer DFSP, so DFSP fees show under `unknown` |
-| RS-10 | Done | P2G dashboard |
-| RS-B1 | Done | Distribution screen → Execute distribution; transfers go through the switch · test "RS-B1" |
-| RS-B2 | Not done | QR code on the payment notice is not built |
-| RS-B3 | Done | Reports → Reconciliation; "Demo: seed a mismatch" flags it · test "D-08" |
-| P2G-E1 to E5 | Done | test "D-07", "P2G-E5" |
+Live evidence is from the hackathon hub on 5 December 2026: citizen wallet `wallet5` paying the agency at `team5` through Sapo Wallet. Screen files are in `docs/App Screens`. Live transfers: customs USD 48.75 `01M93HRTH9VZ9AE2FGFGEP30A1`, licence LRD 2,500.00 `01M93HT80X8JXGHWJVT86EXNCS`, test LRD 1.00 `01M93DVW0RBM25KZP0YA25SHG3`.
+
+| ID | Status | Where to see it | Live evidence |
+| --- | --- | --- | --- |
+| P2G-01 | Done (mock and live) · alias not registered in the hub | Aliases `LRA-DOM` / `LRA-CUS`. Live: the payee ID is alias plus reference (`LRACUSLRAC0001`) at the agency's DFSP, answered by `/pivotal-backend/find_user_quote` · test "P2G through Pivotal" | Live P2G Hub Customs Transfer.png (payee team5, ACCOUNT_ID LRACUSLRAC0001, name Kpoto Trading Inc.) |
+| P2G-02 | Done | Services and split rules screen | Live P2G Customs Split.png and Live P2G Licence Split.png (services CUS-DUTY and DL-FEE, rule version 1) |
+| P2G-03 | Done | Payment references screen | Live P2G Customs Split.png (reference list with paid and unpaid rows) |
+| P2G-04 | Done (mock and live) | `/citizen` (Sapo Wallet). The payment type is shown on the confirm screen and the receipt; a reference of the wrong type is refused before any transfer · tests "D-07", "P2G through Pivotal" | Live P2G Exception Wrong Type.png (LRA-D-0002 under Customs, connector answered APP-REF-TYPE, no transfer); Citizen Wallet Confirm After.png |
+| P2G-05 | Done (mock and live) | Reference in the payee ID and the transfer note; see Trace · test "D-06" | Live P2G Hub Licence Transfer.png (ID value LRADOMLRAD0001, transfer `01M93HT80X8JXGHWJVT86EXNCS`) |
+| P2G-06 | Done (mock and live) | Sapo Wallet → Test options → change the amount → refused at quote · test "D-07" | Live P2G Exception Wrong Amount.png (2,499.00 for 2,500.00, APP-AMOUNT-MISMATCH, reference still unpaid) |
+| P2G-07 | Done (mock and live) | Pay the same reference twice · test "D-07" | Live P2G Exception Already Paid.png (LRA-D-EB0624, APP-REF-PAID) |
+| P2G-08 | Done (mock and live) | Citizen receipt screen; agency receipts under Payment references | Live P2G Customs Receipt.png (RC-20261205-C91825, agency RA-20261205-D57D1A); Live P2G Licence Receipt.png (RC-20261205-C23AB6, agency RA-20261205-1D17BE) |
+| RS-01 | Done | Services and split rules → select a service | Live P2G Customs Split.png (rule version 1 applied) |
+| RS-02 | Done | Try A = 100%, B = 10% → refused · unit tests "RS-02" | Portal only, same in both modes |
+| RS-03 | Done | Hub fee and DFSP fee: flat or % of C | Live P2G Customs Split.png (hub 0.21, DFSP 0.50); Live P2G Licence Split.png (hub 10.00, DFSP 20.25) |
+| RS-04 | Done (mock and live) | Both worked examples match to the cent · unit "RS-04", test "D-06". Official test set: Reports → Test set (RS-04) · test "RS-04 official test set" | Live, to the cent: `01M93HRTH9VZ9AE2FGFGEP30A1` A 4.88, B 0.98, hub 0.21, DFSP 0.50, N 42.18; `01M93HT80X8JXGHWJVT86EXNCS` A 375.00, B 100.00, hub 10.00, DFSP 20.25, N 1,994.75 |
+| RS-05 | Done (mock and live) | Failed payments leave no split record · test "D-07" | The four live exception checks created no transfer and no split (journal stayed at 7 transfers) |
+| RS-06 | Done (mock and live) | `split_record` is insert-only (database trigger); Reports → split report | On the live database an UPDATE of a split row was refused: "split_record is insert-only" |
+| RS-07 | Done | Save a new rule version; earlier payments keep version 1 · test "D-07" | Each live split records rule version 1 (Live P2G Customs Split.png) |
+| RS-08 | Done | Reports → Transaction split report (filters + CSV) | Rows for `01M93HRTH9VZ9AE2FGFGEP30A1` and `01M93HT80X8JXGHWJVT86EXNCS` |
+| RS-09 | Done (mock and live) | Reports → Distribution report (per party, hub fees, DFSP fees per payer DFSP). Live: the payer DFSP is recorded from our citizen app when the connector does not send it; otherwise "Via Mojaloop hub" · test "payer DFSP on paid references" | Live P2G Customs Split.png (Payer DFSP wallet5) |
+| RS-10 | Done (mock and live) | P2G dashboard | Live P2G Dashboard.png (LRD 2,501.00 from 2 payments, USD 48.75 from 1, balanced) |
+| RS-B1 | Done (mock) | Distribution screen → Execute distribution · test "RS-B1" | Not run live |
+| RS-B2 | Not done | QR code on the payment notice is not built | |
+| RS-B3 | Done (mock and live) | Reports → Reconciliation; "Demo: seed a mismatch" flags it (mock only) · test "D-08" | Live P2G Dashboard.png (collections balanced with the switch) |
+| P2G-E1 | Done (mock and live) | Unknown reference · test "D-07" | Live P2G Exception Unknown Reference.png (LRA-C-9999, APP-REF-UNKNOWN, no transfer) |
+| P2G-E2 | Done (mock and live) | Reference already paid · test "D-07" | Live P2G Exception Already Paid.png |
+| P2G-E3 | Done (mock and live) | Amount does not match · test "D-07" | Live P2G Exception Wrong Amount.png |
+| P2G-E4 | Done (mock) | Wallet `231555000002` (low balance) and `231555000003` (times out): citizen informed, reference stays unpaid, no split · test "D-07" | Not run live: needs a wallet5 number with a low balance |
+| P2G-E5 | Done | Invalid split rule refused with its reason · test "P2G-E5" | Portal only, same in both modes |
 
 ## Common requirements
 
 | ID | Status | Where to see it |
 | --- | --- | --- |
-| CR-01 | Ready, to confirm live | Pivotal mode (`MOJALOOP_MODE=pivotal`) speaks the hackathon environment's Pivotal API and is tested end to end in `test/pivotal.test.js`. Needs our DFSP IDs, keys and the connector's backend URL from the trainers |
-| CR-02 | Done | Trace a payment: batch:row, reference or transfer ID |
+| CR-01 | Done (live) | Pivotal mode (`MOJALOOP_MODE=pivotal`) on the hackathon hub with two DFSPs. UC-1: team5 paid wallet5 (`01M933QA1CM2JK7EVX0H5YHTES` and a batch of 3). UC-2: citizen at wallet5, agency at team5 (`01M93HRTH9VZ9AE2FGFGEP30A1`, `01M93HT80X8JXGHWJVT86EXNCS`). Evidence: Live P2G Hub Customs Transfer.png, Live P2G Hub Licence Transfer.png, Live P2G Hub Positions After.png, Live Payment Hub Transfer Details.jpg |
+| CR-02 | Done (live) | Trace a payment: batch:row, reference or transfer ID. Live: reference LRA-C-0001 shows transfer ID 01a2471c-6a29-dfd2-a709-f07c1d618141, which is Pivotal `01M93HRTH9VZ9AE2FGFGEP30A1` in the hub (same 128 bits) · Live P2G Customs Split.png, Live P2G Hub Customs Transfer.png |
 | CR-03 | Done | `src/errors.js`; code kept on every record |
 | CR-04 | Done | Roles enforced on the server; all secrets from the environment (`.env.example`); `.env` is git-ignored |
 | CR-05 | Done | Only fictional seed data; no real personal data |
 | CR-06 | Done | `docs/diagrams.md`: Pivotal architecture and one Pivotal sequence per use case with every API call (used in the live demo), plus the SDK adapter versions |
-| CR-07 | Done | Portal on a laptop; `/citizen` at phone width (see `docs/screenshots`) |
+| CR-07 | Done | Portal on a laptop; Sapo Wallet (`/citizen`) at phone width (see `docs/screenshots` and `docs/App Screens`) |

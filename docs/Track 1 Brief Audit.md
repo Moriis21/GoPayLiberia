@@ -4,7 +4,20 @@
 
 Checked line by line against the **Track 1 Execution Brief** (sections 4 to 8) on 4 December 2026.
 "Mock" means the built-in simulated hub. "Live" means the hackathon environment through Pivotal (`MOJALOOP_MODE=pivotal`).
-Live has been tested only against a local stand-in that enforces the Pivotal API v1.0.3 rules, **not yet against the real hub**.
+Updated on 5 December 2026 after the live runs on the hackathon hub (DFSPs `team5` and `wallet5`). Screen files named below are in `docs/App Screens`.
+
+## Live results on the hackathon hub (5 December 2026)
+
+| Run | Pivotal transfer ID | Result |
+| --- | --- | --- |
+| G2P, 1 LRD team5 to wallet5 | `01M933QA1CM2JK7EVX0H5YHTES` | COMMITTED |
+| G2P batch, 3 x 1 LRD | `01M934S2W8G1KJSBFJ3RGR3QX6`, `01M934S2W2YAPA60K1VT6SGJ2R`, `01M934SEB704B8TWC6BG6CC566` | All COMMITTED and reconciled |
+| P2G test, LRD 1.00, LRA-D-EB0624 | `01M93DVW0RBM25KZP0YA25SHG3` | COMMITTED, split recorded |
+| P2G customs, USD 48.75, LRA-C-0001 | `01M93HRTH9VZ9AE2FGFGEP30A1` | COMMITTED, split matches brief 5.4 to the cent |
+| P2G licence, LRD 2,500.00, LRA-D-0001 | `01M93HT80X8JXGHWJVT86EXNCS` | COMMITTED, split matches brief 5.4 to the cent |
+| P2G-E1, E2, E3 and P2G-04 refusals | none | Each refused before any transfer; no new transfer in the hub; reference left unpaid |
+
+Found during the live run and fixed: the hub does not pass the agency's refusal reason back to the payer, so the citizen saw only "timed out". Our agency connector now notes its reason and Sapo Wallet shows it (test "the citizen sees the agency reason even when the hub only times out"). Wallets at other DFSPs would still see only the timeout.
 
 ## Fixed during this audit
 
@@ -22,33 +35,34 @@ Live has been tested only against a local stand-in that enforces the Pivotal API
 | G2P-01 to G2P-04 | Done | Done | Portal only, no switch involved |
 | G2P-05 | Done | Done | The brief says the batch is created with status "Uploaded". The app validates on upload and shows Validated; the audit trail records UPLOADED first. Say this in the demo |
 | G2P-06, G2P-07 | Done | Done | Portal only |
-| G2P-08 | Done | Ready, to prove | One signed sendmoney per record. The brief requires explaining the choice: Pivotal has no bulk call. Transfers must be shown in the hub Operation Portal |
+| G2P-08 | Done | Done (live) | One signed sendmoney per record. The brief requires explaining the choice: Pivotal has no bulk call. Transfers must be shown in the hub Operation Portal |
 | G2P-09 | Done | Partly | Live limit comes from `PIVOTAL_FUNDS_<CURRENCY>`, not the hub's net debit cap, unless the central ledger API is reachable. Copy the figure from the Operation Portal |
 | G2P-10 to G2P-12 | Done | Done | |
 | G2P-13 | Done | Done | Simulated SMS log, as the brief allows |
-| G2P-14, G2P-15 | Done | Ready, to prove | Reconciliation confirms each transfer with Pivotal transferStatus |
+| G2P-14, G2P-15 | Done | Done (live) | Reconciliation confirms each transfer with Pivotal transferStatus |
 | G2P-16 | Done | Partly | The brief wants per-DFSP totals that agree with the hub settlement report for the window. Live uses one window named PIVOTAL. Show the hub's settlement report in the Operation Portal next to it |
 | G2P-17 | Done | Done | Insert-only audit table |
 | G2P-B1 to B4 | Done | B3 timing is on the mock only | |
-| G2P-E1 to E3 | Done | Ready, to prove | |
-| P2G-01 | Done | Partly | Live lookups are directed straight to the agency's DFSP, so no alias is registered in the hub's account lookup service. The brief's step 1 says "agency alias registered for lookup". Ask the mentors if directed lookup is acceptable |
-| P2G-02, P2G-03 | Done | Done | |
-| P2G-04 to P2G-08 | Done | Ready, to prove | |
-| RS-01 to RS-08, RS-10 | Done | Done | Split engine is the same in both modes |
-| RS-09 | Done | Partly | Live: payer DFSP arrives as `unknown`, so DFSP fees per payer DFSP cannot be split out |
+| G2P-E1 to E3 | Done | Ready, to prove | Not run live: they need an unregistered number, a rejecting wallet and a timeout on the hub |
+| P2G-01 | Done | Partly (payments work live) | Live lookups are directed straight to the agency's DFSP, so no alias is registered in the hub's account lookup service. The brief's step 1 says "agency alias registered for lookup". Ask the mentors if directed lookup is acceptable |
+| P2G-02, P2G-03 | Done | Done (live) | Live P2G Customs Split.png, Live P2G Licence Split.png |
+| P2G-04 to P2G-08 | Done | Done (live) | P2G-04 Live P2G Exception Wrong Type.png; P2G-05 Live P2G Hub Licence Transfer.png; P2G-06 Live P2G Exception Wrong Amount.png; P2G-07 Live P2G Exception Already Paid.png; P2G-08 Live P2G Customs Receipt.png, Live P2G Licence Receipt.png |
+| RS-01 to RS-08, RS-10 | Done | Done (live) | Split engine is the same in both modes. Live splits on `01M93HRTH9VZ9AE2FGFGEP30A1` and `01M93HT80X8JXGHWJVT86EXNCS`; RS-06 the live database refused an UPDATE of a split row; RS-10 Live P2G Dashboard.png |
+| RS-09 | Done | Done (live) | The connector does not send the payer DFSP, so our citizen app records it (wallet5 on the live payments); a payment from another wallet shows "Via Mojaloop hub". Live P2G Customs Split.png |
 | RS-B1 | Done | Ready, to prove | |
 | RS-B2 | Not done | Not done | QR code on the payment notice (bonus) |
-| RS-B3 | Done | Ready, to prove | The "seed a mismatch" button works on the mock only |
-| P2G-E1 to E5 | Done | Ready, to prove | |
-| CR-01 | Done on mock | **Not yet shown** | The biggest risk. Needs the Pivotal API address and our DFSP roles |
-| CR-02 to CR-05, CR-07 | Done | Done | |
+| RS-B3 | Done | Done (live) | Live collections balance with the switch (Live P2G Dashboard.png). The "seed a mismatch" button works on the mock only |
+| P2G-E1 to E5 | Done | E1 to E3 done (live), E4 not run live, E5 portal only | E1 Live P2G Exception Unknown Reference.png; E2 Live P2G Exception Already Paid.png; E3 Live P2G Exception Wrong Amount.png; E4 needs a low-balance wallet5 number; E5 is the same in both modes |
+| CR-01 | Done | **Done (live)** | UC-1 team5 to wallet5; UC-2 citizen at wallet5, agency at team5. Live P2G Hub Customs Transfer.png, Live P2G Hub Licence Transfer.png, Live P2G Hub Positions After.png |
+| CR-03 | Done | Done | In this demo the citizen wallet simulator and the agency backend are the same app, so the wallet can show the agency's refusal reason. The hub does not forward that reason, so a wallet at another DFSP would see a general 'payment not completed, no money taken' message. Live P2G Exception Unknown Reference.png, Already Paid, Wrong Amount, Wrong Type |
+| CR-02, CR-04, CR-05, CR-07 | Done | Done | CR-02 live: LRA-C-0001 traces to 01a2471c-6a29-dfd2-a709-f07c1d618141 = Pivotal `01M93HRTH9VZ9AE2FGFGEP30A1` |
 | CR-06 | Done | Done | |
 
 ## Deliverables (section 7)
 
 | Item | Status |
 | --- | --- |
-| Working solution on the provided environment | Not yet run live |
+| Working solution on the provided environment | Done: both use cases run live (see Live results above) |
 | Architecture and sequence diagrams | Done |
 | Input files and reports produced | Input files in `data/`. Export the reports after the live run |
 | Requirements checklist | `docs/requirements-checklist.md` |
@@ -79,11 +93,11 @@ Prepare the demo for **7 minutes** and keep a 10 minute version ready. Make the 
 
 | Item | Status |
 | --- | --- |
-| Repository URL and commit reference | To do: push the app to the team repository |
+| Repository URL and commit reference | https://github.com/Moriis21/GoPayLiberia |
 | README with prerequisites, setup and run | Done |
 | Problem statement, intended users, value proposition | To write, with the adoption plan |
 | Architecture diagram and description of Mojaloop developments | Done (`docs/diagrams.md`, PNGs in `04 Diagrams`) |
-| Working prototype with a sample test scenario | Done on mock; live run pending |
+| Working prototype with a sample test scenario | Done on mock and live |
 | Test evidence, known limitations, dependencies, assumptions | Tests and limits in README and this audit; export the test run as evidence |
 | Presentation slides or demo outline, optional backup video | To do |
 | Open source licence and third party attribution | Done: `LICENSE` (Apache 2.0) and `Third Party Notices.md` |

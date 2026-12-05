@@ -1,0 +1,185 @@
+openapi: 3.0.3
+info:
+  title: GoPay Liberia backend for the Pivotal ThitsaWallet connector (team5)
+  version: 1.0.0
+  description: |
+    The three calls the standard Pivotal ThitsaWallet connector of team5 makes to GoPay Liberia when a citizen
+    pays a government fee (UC-2, P2G). GoPay is the backend system of the collecting agency at team5.
+
+    Connector settings:
+      BACKEND_ENDPOINT     = the address sent privately to the trainers (ends with a slash)
+      IS_CALCULATE_FEE     = false
+      SUPPORTED_CURRENCIES = USD,LRD
+
+    Order of calls for one payment:
+      1. find_user_quote  party lookup: who is being paid (the fee reference)
+      2. calculate_fee    quote: the amount must equal the amount due; the reference is reserved
+      3. credit_amount    after the hub commits the transfer: the reference is marked Paid, receipts are
+                          issued and the revenue split is recorded
+
+    Party identifier: idType ACCOUNT_ID. The idValue (the connector's "mobile" field) is the agency alias
+    followed by the fee reference, letters and digits only. Example: alias LRA-CUS with reference LRA-C-0001
+    is sent as LRACUSLRAC0001. The alias tells GoPay the payment type, so a customs reference cannot be paid
+    as a domestic fee.
+
+    Errors follow the connector's format { statusCode, message, localeMessage, detailedDescription }.
+    statusCode 3xxx answers HTTP 404 (the connector reports 3204 as party not found); every other code
+    answers HTTP 400. The message starts with an APP- code that explains the reason.
+  contact:
+    name: Team Loop Masters, Mojaloop Liberia Hackathon 2026, Track 1
+servers:
+  - url: '{backendEndpoint}'
+    description: The BACKEND_ENDPOINT value shared privately with the trainers. It contains an access key.
+    variables:
+      backendEndpoint:
+        default: https://example.ngrok-free.dev/pivotal-backend/team5/ACCESS-KEY/
+paths:
+  /find_user_quote:
+    post:
+      summary: Party lookup for a fee reference
+      operationId: findUserQuote
+      parameters:
+        - name: mobile
+          in: query
+          required: true
+          description: Agency alias plus fee reference, letters and digits only
+          schema: { type: string, example: LRACUSLRAC0001 }
+      responses:
+        '200':
+          description: The reference exists, is unpaid and matches the payment type of the alias
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserQuote' }
+              example:
+                userId: LRA-C-0001
+                nric: ''
+                firstName: Kpoto Trading Inc.
+                lastName: ''
+                displayName: Kpoto Trading Inc.
+                mobile: LRACUSLRAC0001
+                address: Liberia Revenue Authority
+                payerDfspId: ''
+                amount: 48.75
+        '404':
+          description: |
+            3204 with APP-REF-UNKNOWN (no such reference), APP-REF-TYPE (wrong payment type for this alias),
+            APP-REF-PAID (already paid) or APP-REF-BUSY (a payment for it is in progress)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                statusCode: '3204'
+                message: 'APP-REF-UNKNOWN: Reference not found'
+                localeMessage: 'APP-REF-UNKNOWN: Reference not found'
+                detailedDescription: 'APP-REF-UNKNOWN: Reference not found'
+  /calculate_fee:
+    post:
+      summary: Quote check and reservation of the reference
+      operationId: calculateFee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mobile, amount]
+              properties:
+                mobile: { type: string, example: LRACUSLRAC0001 }
+                amount: { type: number, example: 48.75 }
+      responses:
+        '200':
+          description: Amount equals the amount due. The reference is reserved for a few minutes. GoPay adds no fee.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fee: { type: number, example: 0 }
+        '400':
+          description: |
+            5101 APP-AMOUNT-MISMATCH (the amount differs from the amount due),
+            5104 APP-REF-PAID (already paid) or APP-REF-BUSY (another payment for it is in progress)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                statusCode: '5101'
+                message: 'APP-AMOUNT-MISMATCH: Amount must be 48.75 USD'
+                localeMessage: 'APP-AMOUNT-MISMATCH: Amount must be 48.75 USD'
+                detailedDescription: 'APP-AMOUNT-MISMATCH: Amount must be 48.75 USD'
+        '404':
+          description: 3204 APP-REF-UNKNOWN or APP-REF-TYPE (the reference is unknown or of the wrong payment type)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /credit_amount:
+    post:
+      summary: Credit after the hub committed the transfer
+      operationId: creditAmount
+      description: |
+        Called after the transfer is COMMITTED on the hub. GoPay marks the reference Paid, issues the receipts,
+        records the revenue split and keeps the transfer for reconciliation. A repeat call with the same
+        mojaloopTransferId is answered again without paying twice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mobile, amount, mojaloopTransferId]
+              properties:
+                mobile: { type: string, example: LRACUSLRAC0001 }
+                amount: { type: number, example: 48.75 }
+                mojaloopTransferId: { type: string, description: ULID or UUID, example: 01M933QA1CM2JK7EVX0H5YHTES }
+                payerFspId:
+                  type: string
+                  example: wallet5
+                  description: |
+                    Optional. The payer DFSP, used for the DFSP fee per payer DFSP (RS-09). Also read from payerDfspId,
+                    from.fspId or the fspiop-source header. The hub connector does not send it today, so GoPay falls back
+                    to the payer its own citizen app recorded for the reference, else shows "Via Mojaloop hub".
+      responses:
+        '200':
+          description: Credited
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transactionId: { type: integer, format: int64, example: 1793234529165 }
+                  ledgerId: { type: integer, example: 0 }
+                  walletId: { type: integer, example: 0 }
+                  amount: { type: number, example: 48.75 }
+                  transactionType: { type: string, example: CREDIT }
+                  actionType: { type: string, example: GOVERNMENT_COLLECTION }
+                  balanceBefore: { type: number, example: 0 }
+                  balanceAfter: { type: number, example: 48.75 }
+        '400':
+          description: |
+            3100 APP-BAD-TRANSFER-ID (missing or invalid mojaloopTransferId),
+            5104 APP-REF-PAID (reference already paid by another transfer; a refund is needed),
+            5105 APP-AMOUNT-MISMATCH. Every case is written to GoPay's audit trail for follow up.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+components:
+  schemas:
+    UserQuote:
+      type: object
+      properties:
+        userId: { type: string, description: The fee reference }
+        nric: { type: string }
+        firstName: { type: string, description: Taxpayer name }
+        lastName: { type: string }
+        displayName: { type: string, description: Taxpayer name shown to the payer }
+        mobile: { type: string }
+        address: { type: string, description: Collecting agency }
+        payerDfspId: { type: string }
+        amount: { type: number, description: Amount due }
+    Error:
+      type: object
+      properties:
+        statusCode: { type: string, example: '3204' }
+        message: { type: string }
+        localeMessage: { type: string }
+        detailedDescription: { type: string }

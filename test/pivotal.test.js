@@ -41,7 +41,7 @@ const DIRECTORY = {
 };
 const AMOUNT_RE = /^(0|[1-9]\d{0,17})(\.\d{0,3}[1-9])?$/;
 const ID_RE = /^[A-Za-z0-9]{4,125}$/;
-const stats = { verified: 0, rejected: [], sent: [] };
+const stats = { verified: 0, rejected: [], sent: [], silentRefusals: false };
 const transfers = {};
 const nonces = new Set();
 let appBase;
@@ -90,7 +90,7 @@ pivotal.post('/secured/sendmoney', async (req, res) => {
   let party;
   if (b.to.fspId === 'agency-dfsp') {
     const r = await backend('agency-dfsp', 'find_user_quote', { mobile: b.to.idValue });
-    if (r.status !== 200) return connectorError(res, r.body);
+    if (r.status !== 200) { if (stats.silentRefusals) return; return connectorError(res, r.body); }   // like the live hub: no answer
     party = { idType: b.to.idType, idValue: b.to.idValue, fspId: 'agency-dfsp', displayName: r.body.displayName };
   } else {
     const d = DIRECTORY[b.to.idValue];
@@ -110,7 +110,7 @@ pivotal.put('/secured/sendmoney/:id', async (req, res) => {
     if (!req.body.acceptParty) { t.state = 'ABORTED'; return res.json({ transferId: t.id, currentState: 'ABORTED' }); }
     if (t.party.fspId === 'agency-dfsp') {
       const r = await backend('agency-dfsp', 'calculate_fee', null, { mobile: t.body.to.idValue, amount: Number(req.body.amount) });
-      if (r.status !== 200) { t.state = 'ABORTED'; return connectorError(res, r.body); }
+      if (r.status !== 200) { t.state = 'ABORTED'; if (stats.silentRefusals) return; return connectorError(res, r.body); }
     }
     t.state = 'WAITING_FOR_QUOTE_ACCEPTANCE';
     return res.json({ transferId: t.id, to: t.party, currentState: t.state });
@@ -146,7 +146,7 @@ test.before(async () => {
   Object.assign(process.env, {
     DATABASE_URL: DB, JWT_SECRET: 'pivotal-secret', DEMO_PASSWORD: 'pivotal-password-1', SYNC_EXECUTION: 'true',
     MOJALOOP_MODE: 'pivotal', PIVOTAL_URL: `http://127.0.0.1:${pivotalServer.address().port}`, PIVOTAL_KEY_DIR: keyDir,
-    PIVOTAL_POLL_INTERVAL_MS: '10', PIVOTAL_FUNDS_USD: '5000', PIVOTAL_FUNDS_LRD: '1000000',
+    PIVOTAL_POLL_INTERVAL_MS: '10', PIVOTAL_TIMEOUT_MS: '3000', PIVOTAL_FUNDS_USD: '5000', PIVOTAL_FUNDS_LRD: '1000000',
     CITIZEN_DFSP_ID: 'citizen-dfsp', CITIZEN_DEMO_MSISDNS: '231555000001,231555000002',
     HUB_CENTRAL_LEDGER_ADMIN_URL: '', HUB_REPORTING_URL: '', HUB_CENTRAL_SETTLEMENT_URL: '',
   });
@@ -245,6 +245,13 @@ test('P2G through Pivotal: lookup, pay, receipt and split; then every exception'
   assert.equal(wrongType.status, 422); assert.equal(wrongType.body.appCode, 'APP-REF-TYPE');
   let { rows: [o] } = await db.query("SELECT status FROM payment_obligation WHERE reference='LRA-C-0001'");
   assert.equal(o.status, 'UNPAID', 'a lookup never reserves the reference');
+  // P2G-04 at the pay step too: refused at discovery, so no transfer is ever accepted or committed
+  const acceptsBefore = Object.values(transfers).filter(t => t.state === 'COMPLETED').length;
+  const wrongPay = await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-CUS', reference: 'LRA-D-0001', amount: '2500.00', currency: 'LRD' });
+  assert.equal(wrongPay.status, 422); assert.equal(wrongPay.body.appCode, 'APP-REF-TYPE');
+  assert.equal(Object.values(transfers).filter(t => t.state === 'COMPLETED').length, acceptsBefore, 'no transfer completed');
+  ({ rows: [o] } = await db.query("SELECT status FROM payment_obligation WHERE reference='LRA-D-0001'"));
+  assert.equal(o.status, 'UNPAID');
 
   const p1 = ok(await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-CUS', reference: 'LRA-C-0001', amount: '48.75', currency: 'USD' }));
   assert.ok(p1.receipt, 'citizen receipt issued');
@@ -286,6 +293,62 @@ test('RS-04 official test set runs through the split engine line by line', async
   assert.match(d.csv, /Worked example 1/);
   const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int n FROM split_record');
   assert.equal(n, 2, 'only the two real payments have split records: the test set stores nothing');
+});
+
+test('the citizen sees the agency reason even when the hub only times out (unknown, paid, wrong amount, wrong type)', async () => {
+  const c = request(app);
+  const { rows: [{ n: before }] } = await db.query("SELECT COUNT(*)::int n FROM pivotal_transfer WHERE state='COMPLETED'");
+  stats.silentRefusals = true;
+  try {
+    let r = await c.post('/api/citizen/lookup').send({ alias: 'LRA-CUS', reference: 'LRA-C-9999' });
+    assert.equal(r.status, 422); assert.match(r.body.message, /not found/);
+    r = await c.post('/api/citizen/lookup').send({ alias: 'LRA-CUS', reference: 'LRA-C-0001' });
+    assert.equal(r.status, 422); assert.match(r.body.message, /already been paid/);
+    r = await c.post('/api/citizen/lookup').send({ alias: 'LRA-CUS', reference: 'LRA-D-0002' });
+    assert.equal(r.status, 422); assert.match(r.body.message, /payment type/);
+    r = await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-DOM', reference: 'LRA-D-0002', amount: '2499.00', currency: 'LRD' });
+    assert.equal(r.status, 422); assert.match(r.body.message, /does not match/);
+    assert.doesNotMatch(JSON.stringify(r.body), /timed out/);
+  } finally { stats.silentRefusals = false; }
+  const { rows: [o] } = await db.query("SELECT status, reserved_transfer_id FROM payment_obligation WHERE reference='LRA-D-0002'");
+  assert.deepEqual([o.status, o.reserved_transfer_id], ['UNPAID', null]);
+  const { rows: [{ n: after }] } = await db.query("SELECT COUNT(*)::int n FROM pivotal_transfer WHERE state='COMPLETED'");
+  assert.ok(after <= before, 'no transfer completed');
+});
+
+test('payer DFSP on paid references: from the connector, from our citizen app, else "Via Mojaloop hub"', async () => {
+  // 1. Started by our citizen app: the stand-in connector passes no payer, so the app's own DFSP is recorded.
+  const { rows: [viaApp] } = await db.query("SELECT payer_dfsp_id FROM payment_obligation WHERE reference='LRA-C-0001'");
+  assert.equal(viaApp.payer_dfsp_id, 'citizen-dfsp');
+  const { rows: splits } = await db.query('SELECT payer_dfsp_id FROM split_record');
+  assert.ok(splits.length && splits.every(s => s.payer_dfsp_id === 'citizen-dfsp'), JSON.stringify(splits));
+
+  // Two more unpaid references, paid straight through the connector backend as another DFSP would.
+  const { rows: refs } = await db.query(
+    `SELECT o.reference, o.amount_due, al.alias FROM payment_obligation o JOIN agency_alias al ON al.agency_id=o.agency_id AND al.payment_type=o.payment_type
+       JOIN agency a ON a.id=o.agency_id
+      WHERE o.status='UNPAID' AND a.collection_dfsp_id='agency-dfsp' ORDER BY o.reference LIMIT 2`);
+  assert.equal(refs.length, 2, 'two unpaid demo references');
+  const wire = o => (o.alias + o.reference).replace(/[^A-Za-z0-9]/g, '');
+  const credit = (o, headers) => fetch(`${appBase}/pivotal-backend/agency-dfsp/credit_amount`, { method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ mobile: wire(o), amount: Number(o.amount_due), mojaloopTransferId: newUlid() }) });
+
+  // 1. The connector passes the payer in the fspiop-source header: that DFSP is recorded.
+  assert.equal((await credit(refs[0], { 'fspiop-source': 'bank-b' })).status, 200);
+  // 2. Nothing says who paid: stored as unknown, shown as "Via Mojaloop hub".
+  assert.equal((await credit(refs[1], {})).status, 200);
+  const { rows: got } = await db.query('SELECT reference, status, payer_dfsp_id FROM payment_obligation WHERE reference = ANY($1) ORDER BY reference',
+    [refs.map(o => o.reference)]);
+  assert.deepEqual(got.map(g => [g.status, g.payer_dfsp_id]), [['PAID', 'bank-b'], ['PAID', 'unknown']]);
+
+  const rev = await login('lra.revenue');
+  const d = ok(await rev.get('/api/p2g/distribution'));
+  const payers = d.dfspFees.map(f => f.payerDfsp);
+  assert.ok(payers.includes('bank-b') && payers.includes('citizen-dfsp') && payers.includes('Via Mojaloop hub'), JSON.stringify(payers));
+  assert.ok(!payers.includes('unknown'));
+  const csv = (await rev.get('/api/p2g/splits.csv')).text;
+  assert.match(csv, /Via Mojaloop hub/); assert.doesNotMatch(csv, /unknown/);
 });
 
 test('every call to Pivotal carried a valid signature', () => {

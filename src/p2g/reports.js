@@ -27,8 +27,12 @@ async function splitRecords(q, agencyId) {
       ['hubFee', 'hub_fee'], ['dfspFee', 'dfsp_fee'], ['treasuryShare', 'treasury_share']]) t[k] = t[k].plus(r[col]);
   }
   for (const t of Object.values(totals)) for (const k of Object.keys(t)) if (k !== 'count') t[k] = fmt(t[k]);
+  for (const r of rows) r.payer_dfsp_id = payerLabel(r.payer_dfsp_id);
   return { rows, totals };
 }
+
+// Shown where the payer DFSP was not passed on by the switch connector.
+const payerLabel = v => (!v || v === 'unknown' ? 'Via Mojaloop hub' : v);
 
 const SPLIT_COLS = [['committed_at', 'Committed at'], ['transfer_id', 'Transfer ID'], ['reference', 'Reference'], ['payment_type', 'Payment type'],
   ['service_code', 'Service'], ['currency', 'Currency'], ['gross', 'G'], ['agency_share', 'A agency'], ['partner_share', 'B partner'],
@@ -53,7 +57,7 @@ async function distribution(q, agencyId) {
         { party: 'Government treasury (N)', amount: fmt(r.n) }],
       hubFees: fmt(r.hub), dfspFees: fmt(r.dfsp),
       check: fmt(D(r.a).plus(r.b).plus(r.n).plus(r.hub).plus(r.dfsp)), balanced: D(r.a).plus(r.b).plus(r.n).plus(r.hub).plus(r.dfsp).eq(r.g) })),
-    dfspFees: perDfsp.rows.map(r => ({ currency: r.currency, payerDfsp: r.payer_dfsp_id, payments: r.n, amount: fmt(r.v) })),
+    dfspFees: perDfsp.rows.map(r => ({ currency: r.currency, payerDfsp: payerLabel(r.payer_dfsp_id), payments: r.n, amount: fmt(r.v) })),
     flaggedForReview: review.rows[0].n,
   };
 }
@@ -103,4 +107,4 @@ async function reconcile(q, agency) {
     matched: !differences.length && lines.every(l => l.differenceVsHub === '0.00' && l.differenceVsG === '0.00') };
 }
 
-module.exports = { splitRecords, SPLIT_COLS, distribution, dashboard, reconcile };
+module.exports = { payerLabel, splitRecords, SPLIT_COLS, distribution, dashboard, reconcile };

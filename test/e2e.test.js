@@ -235,6 +235,9 @@ test('D-07 P2G exceptions', async () => {
   assert.equal(r.status, 422); assert.match(r.body.message, /already been paid/);
   r = await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-DOM', reference: S.ref3, amount: '2000.00', currency: 'LRD' }); // E3
   assert.equal(r.status, 422); assert.match(r.body.message, /does not match/);
+  // P2G-04: a domestic reference paid under the customs alias is refused before any transfer
+  r = await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-CUS', reference: S.ref3, amount: '2500.00', currency: 'LRD' });
+  assert.equal(r.status, 422); assert.match(r.body.message, /payment type/);
   r = await c.post('/api/citizen/pay').send({ msisdn: '231555000002', alias: 'LRA-DOM', reference: S.ref3, amount: '2500.00', currency: 'LRD' }); // E4 funds
   assert.equal(r.status, 422); assert.match(r.body.message, /enough money/);
   r = await c.post('/api/citizen/pay').send({ msisdn: '231555000003', alias: 'LRA-DOM', reference: S.ref3, amount: '2500.00', currency: 'LRD' }); // E4 failed transfer

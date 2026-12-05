@@ -13,7 +13,10 @@
 // The connector maps 3204 to "party not found" and any other code to a generic payee error; the message,
 // which starts with an APP- code, reaches the payer in the error description.
 //
-// Only the connector should reach this path: restrict it at the network level or set PIVOTAL_BACKEND_ALLOW_IPS.
+// Only the connector should reach this path: restrict it at the network level, set PIVOTAL_BACKEND_ALLOW_IPS, or
+// (behind a tunnel, where every caller looks local) set PIVOTAL_BACKEND_TOKEN. With a token the only accepted path is
+//   <this server>/pivotal-backend/<collection DFSP id>/<token>/   and every other path answers 404.
+const crypto = require('crypto');
 const express = require('express');
 const config = require('../config');
 const pb = require('./payeeBackend');
@@ -43,7 +46,7 @@ const handlers = express.Router({ mergeParams: true });
 
 handlers.post('/find_user_quote', wrap(async (req, res) => {
   const out = await pb.pivotalLookup(req.query.mobile, req.params.dfsp);
-  if (!out.ok) return sendErr(res, out);
+  if (!out.ok) { pb.noteRefusal(req.query.mobile, out); return sendErr(res, out); }
   const o = out.obligation;
   res.json({ userId: o.reference, nric: '', firstName: o.taxpayer_name, lastName: '', displayName: o.taxpayer_name,
     mobile: String(req.query.mobile), address: o.agency_name, payerDfspId: '', amount: Number(fmt(o.amount_due)) });
@@ -51,7 +54,7 @@ handlers.post('/find_user_quote', wrap(async (req, res) => {
 
 handlers.post('/calculate_fee', wrap(async (req, res) => {
   const out = await pb.pivotalQuote(req.body?.mobile, req.body?.amount, req.params.dfsp);
-  if (!out.ok) return sendErr(res, out);
+  if (!out.ok) { pb.noteRefusal(req.body?.mobile, out); return sendErr(res, out); }
   res.json({ fee: 0 });
 }));
 
@@ -59,7 +62,10 @@ handlers.post('/credit_amount', wrap(async (req, res) => {
   const b = req.body || {};
   const transferId = toInternalId(b.mojaloopTransferId);
   if (!transferId) return sendErr(res, { errorCode: '3100', errorDescription: 'APP-BAD-TRANSFER-ID: mojaloopTransferId is missing or not a ULID or UUID' });
-  const out = await pb.pivotalCredit(b.mobile, b.amount, transferId, req.params.dfsp);
+  // The payer DFSP, if the connector passes it on: in the body, or in the FSPIOP source header.
+  const payerFsp = [b.payerFspId, b.payerFsp, b.payerDfspId, b.payerDfsp, b.fspId, b.from?.fspId, b.payer?.fspId, req.get('fspiop-source')]
+    .map(pb.cleanFsp).find(Boolean) || null;
+  const out = await pb.pivotalCredit(b.mobile, b.amount, transferId, req.params.dfsp, payerFsp);
   // Record the incoming transfer for reconciliation whatever the outcome: the switch has committed it.
   await journal({ pivotalId: b.mojaloopTransferId, direction: 'INBOUND', purpose: 'P2G',
     payeeFsp: out.obligation?.collection_dfsp_id || req.params.dfsp || null, payeeId: b.mobile,
@@ -70,7 +76,18 @@ handlers.post('/credit_amount', wrap(async (req, res) => {
     actionType: 'GOVERNMENT_COLLECTION', balanceBefore: 0, balanceAfter: amount });
 }));
 
-r.use('/:dfsp', handlers);
-r.use('/', handlers);
+const TOKEN = config.pivotal.backendToken;
+const sameToken = t => {
+  const a = Buffer.from(String(t || '')), b = Buffer.from(TOKEN);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+if (TOKEN) {
+  r.use('/:dfsp/:token', (req, res, next) => (sameToken(req.params.token) ? next()
+    : res.status(404).json(errorBody({ errorCode: '3000', errorDescription: 'Not found' }))), handlers);
+  r.use((req, res) => res.status(404).json(errorBody({ errorCode: '3000', errorDescription: 'Not found' })));
+} else {
+  r.use('/:dfsp', handlers);
+  r.use('/', handlers);
+}
 
 module.exports = r;

@@ -4,6 +4,7 @@
 const express = require('express');
 const db = require('../db');
 const ml = require('../mojaloop');
+const { expectPayer, forgetExpectedPayer, refusalSince } = require('./payeeBackend');
 const config = require('../config');
 const { HttpError, plainMessage } = require('../errors');
 const { isValidAmount, fmt } = require('../money');
@@ -14,6 +15,13 @@ const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch
 // "APP-REF-PAID: ..." in a Mojaloop error description carries the application reason.
 // Through Pivotal it arrives inside the payee's error text, so it is searched for anywhere.
 const appCode = e => (/(APP-[A-Z-]+):/.exec(e?.errorDescription || '') || [])[1] || e?.appCode || null;
+// When the switch only reports a timeout or gives no reason, use the reason our agency connector gave for this
+// reference during this request (it refused before any transfer, so no money moved).
+const withPayeeReason = (e, alias, ref, since) => {
+  if (appCode(e) || e.errorCode === '3204') return e;
+  const r = refusalSince(String(alias) + String(ref), since);
+  return r ? { ...e, errorCode: r.errorCode, errorDescription: r.errorDescription } : e;
+};
 const explain = (e, lookup) => {
   const code = appCode(e) || (lookup && e.errorCode === '3204' ? 'APP-REF-UNKNOWN' : e.errorCode);
   return { errorCode: e.errorCode, appCode: appCode(e), message: plainMessage(code, e.errorDescription) };
@@ -47,8 +55,9 @@ r.post('/lookup', wrap(async (req, res) => {
   const { alias, reference } = req.body;
   if (!alias || !reference) throw new HttpError(400, 'Choose the payment type and enter the reference');
   const ref = String(reference).trim().toUpperCase();
+  const since = Date.now();
   const p = await ml.lookupParty({ idType: 'BUSINESS', idValue: alias, subIdValue: ref }, config.sdk.citizenOutboundUrl);
-  if (!p.ok) return res.status(422).json({ ok: false, ...explain(p, true) });
+  if (!p.ok) return res.status(422).json({ ok: false, ...explain(withPayeeReason(p, alias, ref, since), true) });
   res.json({ ok: true, alias, reference: ref, taxpayerName: p.name, payeeFsp: p.fspId, ...p.extensions });
 }));
 
@@ -59,15 +68,18 @@ r.post('/pay', wrap(async (req, res) => {
   if (!isValidAmount(String(amount))) throw new HttpError(400, 'Enter a valid amount');
   const acct = await citizenAccount(msisdn);
   const ref = String(reference).trim().toUpperCase();
+  expectPayer(ref, acct.fspId);
+  const since = Date.now();   // so the payee side can record the payer DFSP even if the connector does not pass it
   const t = await ml.transfer({ payerFsp: acct.fspId, payer: { idType: 'MSISDN', idValue: msisdn },
     payee: { idType: 'BUSINESS', idValue: alias, idSubValue: ref }, amount: fmt(amount), currency,
     note: `Government payment ${ref}`, extensions: { paymentReference: ref, paymentType: paymentType || '' } });
-  if (t.status !== 'COMMITTED') return res.status(422).json({ ok: false, transferId: t.transferId, ...explain(t, false) });
+  if (t.status !== 'COMMITTED') forgetExpectedPayer(ref);
+  if (t.status !== 'COMMITTED') return res.status(422).json({ ok: false, transferId: t.transferId, ...explain(withPayeeReason(t, alias, ref, since), false) });
   // In sdk mode the payee's commit notification may arrive a moment later: wait briefly for the receipt.
   let receipt;
   for (let i = 0; i < 20 && !receipt; i++) {
     ({ rows: [receipt] } = await db.query(
-      `SELECT r.*, o.taxpayer_name, a.name AS agency_name FROM receipt r JOIN payment_obligation o ON o.reference=r.reference
+      `SELECT r.*, o.taxpayer_name, o.payment_type, a.name AS agency_name FROM receipt r JOIN payment_obligation o ON o.reference=r.reference
          JOIN agency a ON a.id=o.agency_id WHERE r.transfer_id=$1 AND r.party='CITIZEN'`, [t.transferId]));
     if (!receipt) await new Promise(x => setTimeout(x, 250));
   }
@@ -76,7 +88,7 @@ r.post('/pay', wrap(async (req, res) => {
 
 r.get('/receipts/:transferId', wrap(async (req, res) => {
   const { rows: [receipt] } = await db.query(
-    `SELECT r.*, o.taxpayer_name, a.name AS agency_name FROM receipt r JOIN payment_obligation o ON o.reference=r.reference
+    `SELECT r.*, o.taxpayer_name, o.payment_type, a.name AS agency_name FROM receipt r JOIN payment_obligation o ON o.reference=r.reference
        JOIN agency a ON a.id=o.agency_id WHERE r.transfer_id=$1 AND r.party='CITIZEN'`, [req.params.transferId]);
   if (!receipt) throw new HttpError(404, 'Receipt not found');
   res.json(receipt);

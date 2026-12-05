@@ -13,6 +13,37 @@ const { audit } = require('../audit');
 const { computeSplit } = require('./splitEngine');
 
 const RESERVE_MINUTES = Number(process.env.P2G_RESERVATION_MINUTES || 5);
+// Which DFSP a payment came from. The Pivotal connector's credit_amount call may not say; when our own citizen
+// app started the payment it notes the payer DFSP here first, keyed by reference, so the record is still complete.
+const SAFE_FSP = /^[A-Za-z0-9._-]{1,64}$/;
+const cleanFsp = v => (typeof v === 'string' && SAFE_FSP.test(v.trim()) ? v.trim() : null);
+const expectedPayers = new Map();
+function expectPayer(reference, fspId) {
+  const fsp = cleanFsp(fspId); if (!reference || !fsp) return;
+  expectedPayers.set(String(reference).toUpperCase(), { fsp, until: Date.now() + 15 * 60000 });
+}
+function forgetExpectedPayer(reference) { expectedPayers.delete(String(reference || '').toUpperCase()); }
+function takeExpectedPayer(reference) {
+  const key = String(reference || '').toUpperCase(), e = expectedPayers.get(key);
+  expectedPayers.delete(key);
+  return e && e.until > Date.now() ? e.fsp : null;
+}
+
+// The hub does not always pass the payee's refusal back to the payer: through Pivotal the payer may only see a
+// timeout. In this demo our app is both the citizen's wallet and the agency's connector, so the connector notes
+// each refusal (before any transfer: discovery or quote) and the wallet can show the real reason.
+const wireKey = w => String(w || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const refusals = new Map();
+function noteRefusal(wire, out) {
+  if (!out || out.ok || !/APP-[A-Z-]+:/.test(out.errorDescription || '')) return;
+  refusals.set(wireKey(wire), { at: Date.now(), errorCode: out.errorCode, errorDescription: out.errorDescription });
+  if (refusals.size > 500) refusals.delete(refusals.keys().next().value);
+}
+function refusalSince(wire, sinceMs) {
+  const r = refusals.get(wireKey(wire));
+  return r && r.at >= sinceMs && Date.now() - r.at < 10 * 60000 ? r : null;
+}
+
 const fail = (errorCode, appCode, text) => ({ ok: false, errorCode, appCode, errorDescription: `${appCode}: ${text}` });
 
 async function findObligation(alias, reference, client = db) {
@@ -90,7 +121,8 @@ async function transferCommitted({ transferId, completedAt, payerFsp }) {
     if (!o) { console.warn('Commit notification for unknown transfer', transferId); return { ok: false }; }
     if (o.status === 'PAID') return { ok: true, duplicate: true };
     const at = completedAt ? new Date(completedAt) : new Date();
-    const fsp = payerFsp || o.payer_dfsp_id || 'unknown';
+    const known = v => (v && v !== 'unknown' ? v : null);
+    const fsp = cleanFsp(payerFsp) || known(o.payer_dfsp_id) || takeExpectedPayer(o.reference) || 'unknown';
     await c.query(`UPDATE payment_obligation SET status='PAID', transfer_id=$1, paid_at=$2, payer_dfsp_id=$3, reserved_until=NULL WHERE reference=$4`,
       [transferId, at, fsp, o.reference]);
     for (const party of ['CITIZEN', 'AGENCY']) {
@@ -189,7 +221,7 @@ async function pivotalQuote(wire, amount, collectionDfsp) {
 
 // Called after the switch committed the transfer: the money has moved, so anything unexpected is recorded
 // for follow up (and shows in reconciliation) instead of being silently dropped.
-async function pivotalCredit(wire, amount, transferId, collectionDfsp) {
+async function pivotalCredit(wire, amount, transferId, collectionDfsp, payerFsp = null) {
   const adopted = await db.tx(async c => {
     const f = await findByWireReference(wire, collectionDfsp, c);
     if (f.error) {
@@ -210,9 +242,9 @@ async function pivotalCredit(wire, amount, transferId, collectionDfsp) {
     return { ok: true, obligation: { ...f.o, ...o } };
   });
   if (!adopted.ok || adopted.duplicate) return adopted;
-  const done = await transferCommitted({ transferId, completedAt: new Date().toISOString(), payerFsp: null });
+  const done = await transferCommitted({ transferId, completedAt: new Date().toISOString(), payerFsp });
   return { ...done, ok: done.ok !== false, obligation: adopted.obligation };
 }
 
 module.exports = { getParty, quoteRequest, prepareTransfer, transferCommitted, transferAborted, startReservationSweeper,
-  pivotalLookup, pivotalQuote, pivotalCredit };
+  pivotalLookup, pivotalQuote, pivotalCredit, expectPayer, forgetExpectedPayer, cleanFsp, noteRefusal, refusalSince };

@@ -64,6 +64,8 @@ const config = {
     funds: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^PIVOTAL_FUNDS_[A-Z]{3}$/.test(k))
       .map(([k, v]) => [k.slice(-3), v])),
     // Optional comma separated list of addresses allowed to call /pivotal-backend
+    // Optional secret path segment the connector must use (recommended behind a tunnel such as ngrok)
+    backendToken: process.env.PIVOTAL_BACKEND_TOKEN || '',
     backendAllowIps: (process.env.PIVOTAL_BACKEND_ALLOW_IPS || '').split(',').map(x => x.trim()).filter(Boolean),
   },
 

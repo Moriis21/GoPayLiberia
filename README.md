@@ -164,7 +164,7 @@ Sign in with each account in this order. Every account uses the same password (y
 
 1. Log out and sign in as `lra.revenue`. Open **Services and split rules**. Each service has a split rule (agency A, partner B, hub fee, DFSP fee, treasury N). Click a rule to see its versions.
 2. Open **Payment references** and click one to see its status and trace.
-3. Open http://localhost:3000/citizen in a phone sized window. Pick a demo wallet and pay `LRA-D-0001` (LRD 2,500.00) and `LRA-C-0001` (USD 48.75). You get a receipt.
+3. Open http://localhost:3000/citizen in a phone sized window. This is **Sapo Wallet**, a fictional mobile wallet that stands in for the citizen's own DFSP app: pick a wallet, choose **Pay government**, the agency and payment type (Customs duty or Domestic fees), enter the reference, check the bill (name, payment type, service, agency, amount) and confirm. Pay `LRA-D-0001` (LRD 2,500.00) and `LRA-C-0001` (USD 48.75). You get a receipt.
 4. Back in the portal as `lra.revenue`, open **Dashboard**. The split cards show A, B, the hub and DFSP fees (amber, taken out of C) and the treasury share N (green). Open **Reports** for the split report, reconciliation and the **Test set (RS-04)** tab.
 
 **4. Try the exceptions (2 minutes)**
@@ -178,6 +178,28 @@ The full judged order is in the [Demo script](#demo-script-d-01-to-d-09) below. 
 ## What we have done so far
 
 Chief shared the original source code (the paynana app). We kept that folder untouched and did all our work in this copy. The original already covered both use cases on its own simulated switch, with 26 passing tests and a revenue split that matched the brief. What it could not do was talk to the hackathon environment, which runs on Pivotal. Since then we have:
+
+**Run both use cases live on the hackathon Mojaloop hub (5 December 2026)**
+
+Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (citizen wallet). Every transfer below shows COMMITTED in the hub Operation Portal.
+
+| Use case | What was paid | Pivotal transfer ID | Evidence (`docs/App Screens`; the G2P hub screenshots are kept in the team's evidence folder, not in this repository) |
+| --- | --- | --- | --- |
+| G2P | 1 LRD, team5 to wallet5 MSISDN 89898989 (first live payment) | `01M933QA1CM2JK7EVX0H5YHTES` | Live Payment Hub Transfer Details.jpg |
+| G2P | Batch of 3 x 1 LRD to three wallet5 numbers, all completed and reconciled | `01M934S2W8G1KJSBFJ3RGR3QX6`, `01M934S2W2YAPA60K1VT6SGJ2R`, `01M934SEB704B8TWC6BG6CC566` | Live Batch Hub Transfer List.jpg, Live Batch Hub Positions.png |
+| P2G | LRD 1.00 test payment to reference LRA-D-EB0624 | `01M93DVW0RBM25KZP0YA25SHG3` | Live P2G Hub Transfer Details.png, Live P2G Revenue Split.png |
+| P2G | Customs duty USD 48.75, LRA-C-0001 (Kpoto Trading Inc.), from Sapo Wallet as wallet5 | `01M93HRTH9VZ9AE2FGFGEP30A1` | Live P2G Hub Customs Transfer.png, Live P2G Customs Split.png, Live P2G Customs Receipt.png |
+| P2G | Driver's licence fee LRD 2,500.00, LRA-D-0001 (Emmanuel Johnson), from Sapo Wallet as wallet5 | `01M93HT80X8JXGHWJVT86EXNCS` | Live P2G Hub Licence Transfer.png, Live P2G Licence Split.png, Live P2G Licence Receipt.png |
+
+- Both P2G splits match the worked examples in brief section 5.4 to the cent. Customs USD 48.75: agency 4.88, partner 0.98, hub fee 0.21, DFSP fee 0.50, treasury 42.18. Licence LRD 2,500.00: agency 375.00, partner 100.00, hub fee 10.00, DFSP fee 20.25, treasury 1,994.75.
+- For each P2G payment the hub called our agency connector three times (find_user_quote, calculate_fee, credit_amount) through a public ngrok address, all answered 200. The payer DFSP (wallet5) is recorded on the reference and in the split.
+- Exception checks on the live hub, each refused before any transfer, with no new transfer in the hub and the reference left unpaid: unknown reference LRA-C-9999 (P2G-E1), already paid LRA-D-EB0624 (P2G-E2), wrong amount 2,499.00 on LRA-D-0002 (P2G-E3), and a domestic reference under Customs (P2G-04). Screens: Live P2G Exception Unknown Reference.png, Already Paid, Wrong Amount, Wrong Type.
+- Hub positions after the live runs: team5 LRD +2,497.00 and USD +48.75, wallet5 the exact opposite (Live P2G Hub Positions After.png). The GoPay collections dashboard balances (Live P2G Dashboard.png).
+
+**Built Sapo Wallet, the citizen payment app**
+- A fictional mobile wallet that stands in for the citizen's own DFSP app (`/citizen`): choose the agency and payment type, enter the reference, check the bill and pay, then keep or print the receipt. Phone frame on a laptop, large touch targets, readable on small screens.
+- The confirm screen and the receipt show the payment type (Customs or Domestic). A reference of the wrong type is refused before any transfer.
+- The hub does not pass the agency's refusal reason back to the payer, so through Pivotal the wallet only saw a timeout. Our agency connector now notes its reason (unknown, already paid, wrong amount, wrong type) and the wallet shows it, for example "This reference has already been paid."
 
 **Connected it to the hackathon environment (Pivotal)**
 - Wrote a Pivotal connector (`src/mojaloop/pivotalClient.js`) that pays each G2P record through the Pivotal Connector API, signs every call with the DFSP's private key, checks the receiving DFSP before paying, and follows up on payments that are still pending.
@@ -198,16 +220,16 @@ Chief shared the original source code (the paynana app). We kept that folder unt
 - Distinct cards for fees and the treasury share on the dashboard.
 
 **Checked it**
-- 33 automated tests pass: the original 26 plus the new Pivotal, test set and change password tests.
+- 35 automated tests pass: the original 26 plus the Pivotal, test set, change password, payer DFSP and refusal reason tests.
 - The demo steps D-01 to D-09 all pass on the simulated switch.
 
 ## What is still open
 
 | Item | Waiting on |
 | --- | --- |
-| One live G2P payment (team5 to a wallet5 test number) | Ready to run from a team laptop: we are Team 5, with DFSPs `team5` and `wallet5`, and we have the Pivotal address and both keys |
-| One live P2G payment (wallet5 citizen to our agency at team5) | A public address for our app, and the trainers pointing the team5 connector at it |
-| Agency alias registered in the hub (P2G-01) | The trainers |
+| Agency alias registered in the hub's account lookup (P2G-01). Live payments are directed to the agency's DFSP instead | The trainers: confirm that directed lookup is acceptable |
+| P2G-E4 on the live hub (citizen with too little money, or a failed transfer). Covered by tests on the simulated switch | A wallet5 test number with a low balance |
+| Refusal reasons for wallets at other DFSPs. Only our own Sapo Wallet can show the agency's reason; the hub passes on a timeout | A hub change, outside our app |
 | Settlement report from the hub | Access to the hub reporting API, if teams get it |
 | QR code on the payment notice (RS-B2) | Not built yet |
 | Slides, problem statement, adoption plan, backup video, rehearsal | The team |
@@ -353,7 +375,8 @@ test/                      unit and end-to-end tests
 ## Known limits (hackathon scope)
 
 - RS-B2 (a QR code on the payment notice) is not built.
-- The citizen app is a payer DFSP simulator: it has no login of its own and lets you pick a demo wallet.
+- Sapo Wallet, the citizen app, is a payer DFSP simulator: it has no login of its own and lets you pick a demo wallet.
+- Refusal reasons (CR-03): In this demo the citizen wallet simulator and the agency backend are the same app, so the wallet can show the agency's refusal reason. The hub does not forward that reason, so a wallet at another DFSP would see a general 'payment not completed, no money taken' message.
 - There is no rate limiting or MFA, and sessions are a 12-hour JWT cookie. Fine for the sandbox, not for production.
 - Hub and DFSP fees are configured in the split engine. They are not read from the switch's own fee settings.
 - In sdk mode, a bulk record with no result before the bulk expiry stays In progress. It is deliberately never marked failed, so it cannot be paid twice. Check it in the hub before resubmitting.

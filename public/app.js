@@ -737,7 +737,7 @@ async function showReference(r) {
     const kv = pairs => h('dl', { class: 'kv' }, pairs.filter(Boolean).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
     put(panel,
       kv([['Taxpayer', o.taxpayer_name], ['Service', `${r.service_code} · ${r.service_name}`], ['Amount due', `${o.currency} ${fmtMoney(o.amount_due)}`],
-        ['Status', st(o.status)], o.paid_at && ['Paid at', fmtDate(o.paid_at)], o.payer_dfsp_id && ['Payer DFSP', o.payer_dfsp_id],
+        ['Status', st(o.status)], o.paid_at && ['Paid at', fmtDate(o.paid_at)], o.status === 'PAID' && ['Payer DFSP', !o.payer_dfsp_id || o.payer_dfsp_id === 'unknown' ? 'Via Mojaloop hub' : o.payer_dfsp_id],
         t.transferId && ['Transfer ID', h('span', { class: 'mono' }, t.transferId)],
         t.switch && ['At the switch', t.switch.state === 'COMMITTED' ? `Committed ${t.switch.currency} ${fmtMoney(t.switch.amount)}` : t.switch.state]]),
       sp ? h('div', { class: 'split-box' }, h('h4', {}, `Revenue split · rule version ${sp.rule_version}`),
