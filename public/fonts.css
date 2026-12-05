@@ -1,0 +1,7 @@
+/* GoPay portal typefaces (Inter and Plus Jakarta Sans), served from /fonts. The citizen wallet does not load this file. */
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/fonts/Inter%20Regular.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/fonts/Inter%20Medium.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600 700; font-display: swap; src: url("/fonts/Inter%20SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; font-display: swap; src: url("/fonts/Jakarta%20SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; font-display: swap; src: url("/fonts/Jakarta%20Bold.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 800; font-display: swap; src: url("/fonts/Jakarta%20ExtraBold.woff2") format("woff2"); }

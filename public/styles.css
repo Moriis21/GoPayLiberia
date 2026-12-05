@@ -3,12 +3,6 @@
   --navy: #001346; --brand: #035AE8; --brand-ink: #fff; --ok: #1d7a46; --warn: #a15c00; --bad: #b42318; --info: #175cd3;
   --radius: 12px; font-size: 15px;
 }
-@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/fonts/Inter%20Regular.woff2") format("woff2"); }
-@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/fonts/Inter%20Medium.woff2") format("woff2"); }
-@font-face { font-family: "Inter"; font-weight: 600 700; font-display: swap; src: url("/fonts/Inter%20SemiBold.woff2") format("woff2"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; font-display: swap; src: url("/fonts/Jakarta%20SemiBold.woff2") format("woff2"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; font-display: swap; src: url("/fonts/Jakarta%20Bold.woff2") format("woff2"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 800; font-display: swap; src: url("/fonts/Jakarta%20ExtraBold.woff2") format("woff2"); }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; color: var(--ink); background: var(--bg); }
 a { color: var(--brand); }

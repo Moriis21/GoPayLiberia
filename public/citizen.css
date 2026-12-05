@@ -1,3 +1,14 @@
+/* Sapo Wallet typefaces, served from /fonts (works offline): Figtree for text, Sora for the name, titles and amounts. */
+@font-face { font-family: "Figtree"; font-weight: 400; font-display: swap; src: url("/fonts/Figtree%20Regular.woff2") format("woff2"); }
+@font-face { font-family: "Figtree"; font-weight: 500; font-display: swap; src: url("/fonts/Figtree%20Medium.woff2") format("woff2"); }
+@font-face { font-family: "Figtree"; font-weight: 600 700; font-display: swap; src: url("/fonts/Figtree%20SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-weight: 600; font-display: swap; src: url("/fonts/Sora%20SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-weight: 700 800; font-display: swap; src: url("/fonts/Sora%20Bold.woff2") format("woff2"); }
+.sw-page { --sw-text: "Figtree", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; --sw-display: "Sora", "Figtree", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--sw-text); font-feature-settings: normal; }
+.sw-page button, .sw-page input, .sw-page select, .sw-page textarea, .sw-page summary { font-family: var(--sw-text); }
+/* Amounts line up digit for digit. */
+.sw-page .big, .sw-balance .v, .sw-balance .s, .sw-item .amt, .sw-rows dd, .sw-page input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
 /* Sapo Wallet: the citizen's own wallet app (fictional brand), paying a government fee. Mobile first. */
 .sw-page {
   --sw: #0E6B4F; --sw-dark: #0A523C; --sw-deep: #083F2F; --sw-soft: #E8F4EF; --sw-tint: #F3F8F6;
@@ -5,7 +16,7 @@
   --sw-radius: 16px;
   margin: 0; background: #fff; color: var(--sw-ink);
 }
-.sw-page h1, .sw-page h2, .sw-page h3 { font-family: "Plus Jakarta Sans", "Inter", sans-serif; color: var(--sw-ink); }
+.sw-page h1, .sw-page h2, .sw-page h3 { font-family: var(--sw-display); color: var(--sw-ink); }
 
 /* Stage: on phones the app fills the screen; on wide screens it sits in a phone frame. */
 .stage-caption { display: none; }
@@ -15,7 +26,7 @@
   .sw-page { background: radial-gradient(1200px 700px at 70% 20%, #E4F1EB 0%, #EEF3F1 45%, #E9EEEC 100%); min-height: 100vh; }
   .stage { min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 72px; padding: 32px; }
   .stage-caption { display: block; max-width: 320px; }
-  .caption { font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-size: 26px; line-height: 1.3; font-weight: 600; color: var(--sw-ink); margin: 0 0 14px; }
+  .caption { font-family: var(--sw-display); font-size: 26px; line-height: 1.3; font-weight: 600; color: var(--sw-ink); margin: 0 0 14px; }
   .caption strong { color: var(--sw); font-weight: 800; }
   .caption-note { font-size: 14px; color: var(--sw-muted); margin: 0; }
   .device { width: 414px; height: min(868px, calc(100vh - 48px)); padding: 12px; border-radius: 56px; background: #0F1B17;
@@ -28,8 +39,8 @@
 .sw-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 16px;
   background: var(--sw); color: #fff; }
 .sw-top .grow { flex: 1; min-width: 0; }
-.sw-top .ttl { font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sw-logo { display: inline-flex; align-items: center; gap: 10px; font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-weight: 800; font-size: 18px; letter-spacing: -.01em; }
+.sw-top .ttl { font-family: var(--sw-display); font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-logo { display: inline-flex; align-items: center; gap: 10px; font-family: var(--sw-display); font-weight: 800; font-size: 18px; letter-spacing: -.01em; }
 .sw-mark { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #fff; color: var(--sw); flex: none; }
 .sw-mark .lc { width: 20px; height: 20px; }
 .sw-mark.lg { width: 64px; height: 64px; border-radius: 20px; background: var(--sw); color: #fff; }
@@ -75,14 +86,14 @@
 
 /* Home */
 .sw-hello { font-size: 15px; color: var(--sw-muted); margin: 0 0 2px; }
-.sw-name { font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-size: 24px; font-weight: 800; margin: 0 0 4px; letter-spacing: -.01em; }
+.sw-name { font-family: var(--sw-display); font-size: 24px; font-weight: 800; margin: 0 0 4px; letter-spacing: -.01em; }
 .sw-phone { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--sw-muted); font-variant-numeric: tabular-nums; }
 .sw-phone .lc { width: 16px; height: 16px; }
 .sw-balance { margin: 18px 0 0; padding: 20px; border-radius: 22px; color: #fff; position: relative; overflow: hidden;
   background: linear-gradient(135deg, #0E6B4F 0%, #0B5A42 55%, #083F2F 100%); box-shadow: 0 14px 30px -16px rgba(8, 63, 47, .7); }
 .sw-balance::after { content: ""; position: absolute; right: -60px; top: -60px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255,255,255,.07); }
 .sw-balance .k { font-size: 13px; opacity: .85; font-weight: 500; }
-.sw-balance .v { font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-size: 30px; font-weight: 800; margin: 6px 0 2px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.sw-balance .v { font-family: var(--sw-display); font-size: 30px; font-weight: 800; margin: 6px 0 2px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .sw-balance .s { font-size: 14px; opacity: .9; font-variant-numeric: tabular-nums; }
 .sw-balance .na { font-size: 15px; margin-top: 8px; opacity: .9; }
 .sw-pay { margin-top: 18px; min-height: 72px !important; justify-content: flex-start !important; text-align: left; border-radius: 18px !important; padding: 14px 16px !important; }
@@ -91,7 +102,7 @@
 .sw-pay .tx { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .sw-pay .tx b { font-size: 17px; } .sw-pay .tx small { font-size: 13px; font-weight: 500; opacity: .88; }
 .sw-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-.sw-quick .btn { margin-top: 0 !important; font-size: 15px; }
+.sw-quick .btn { margin-top: 0 !important; font-size: 15px; white-space: nowrap; gap: 8px; padding-left: 10px; padding-right: 10px; }
 .sw-list { background: #fff; border: 1px solid var(--sw-line); border-radius: var(--sw-radius); overflow: hidden; }
 .sw-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border: 0; border-bottom: 1px solid var(--sw-line); background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 64px; }
 .sw-item:last-child { border-bottom: 0; }
@@ -146,7 +157,7 @@
 .sw-bill .payee { display: flex; align-items: center; gap: 12px; }
 .sw-bill .payee .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--sw); color: #fff; flex: none; }
 .sw-bill .payee .tx { display: flex; flex-direction: column; min-width: 0; } .sw-bill .payee small { color: var(--sw-muted); font-size: 13px; } .sw-bill .payee b { font-size: 15px; }
-.sw-bill .big { font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-size: 34px; font-weight: 800; letter-spacing: -.02em; margin: 14px 0 0; font-variant-numeric: tabular-nums; }
+.sw-bill .big { font-family: var(--sw-display); font-size: 34px; font-weight: 800; letter-spacing: -.02em; margin: 14px 0 0; font-variant-numeric: tabular-nums; }
 .sw-rows { margin: 0; padding: 6px 18px; }
 .sw-rows div { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid #EEF2F0; min-height: 44px; }
 .sw-rows div:last-child { border-bottom: 0; }
@@ -172,7 +183,7 @@
 @keyframes sw-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes sw-draw { to { stroke-dashoffset: 0; } }
 .sw-done h1 { font-size: 20px !important; margin: 0 0 4px !important; color: var(--sw) !important; }
-.sw-done .big { font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-size: 34px; font-weight: 800; letter-spacing: -.02em; margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
+.sw-done .big { font-family: var(--sw-display); font-size: 34px; font-weight: 800; letter-spacing: -.02em; margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
 .sw-done .to { color: var(--sw-muted); font-size: 15px; margin: 0; }
 .sw-done .to b { color: var(--sw-ink); }
 .sw-receipt .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; }
