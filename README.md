@@ -1,0 +1,367 @@
+<p><img src="docs/brand/GoPay%20Official%20Logo.png" alt="GoPay Liberia: Pay every citizen. Collect every fee." width="440"></p>
+
+# GoPay Liberia: G2P disbursement and P2G collection with revenue split
+
+**Team Loop Masters** · Mojaloop Liberia Hackathon 2026 · Track 1
+
+A hackathon build of both Track 1 use cases from the ThitsaWorks brief, following the Track 1 specification:
+
+- **UC-1 G2P bulk disbursement portal.** An agency with no API-capable system uploads a payroll file. A checker approves it, and the portal pays every beneficiary through the switch. It covers per-record status, notifications, reconciliation, the settlement summary and an audit trail.
+- **UC-2 P2G collection with revenue split.** A citizen pays a government fee from any DFSP using a reference. Each committed payment is split between the agency (A), the service partner (B), hub and DFSP fees, and the treasury (N), using versioned rules. Reports reconcile to the cent.
+
+It runs in three modes:
+
+| Mode | What it talks to | Use it for |
+| --- | --- | --- |
+| `MOJALOOP_MODE=pivotal` | The hackathon environment, through the Pivotal Connector API (outbound) and the Pivotal ThitsaWallet connector (inbound) | The live demo on the provided environment (CR-01) |
+| `MOJALOOP_MODE=mock` (default) | A built-in simulated hub with five DFSPs, positions, settlement windows and test behaviours | Development, testing, and a full demo without any Mojaloop environment |
+| `MOJALOOP_MODE=sdk` | A Mojaloop hub through Mojaloop SDK scheme adapters and the hub admin APIs | Any deployment that uses SDK scheme adapters instead of Pivotal |
+
+**Stack:** Node.js 20+, Express, PostgreSQL 16, and vanilla JavaScript in the browser with no build step. Money is always handled as decimal: never as floating point (spec SP-02).
+
+## Contents
+
+1. [Run it on your computer (Windows, step by step)](#run-it-on-your-computer-windows-step-by-step)
+2. [Run it from the command line (Windows PowerShell)](#run-it-from-the-command-line-windows-powershell), or [on a Mac or Linux](#run-it-on-a-mac-or-linux)
+3. [Tour of the app in 15 minutes](#tour-of-the-app-in-15-minutes)
+4. [What we have done so far](#what-we-have-done-so-far)
+5. [What is still open](#what-is-still-open)
+6. [Brand: logo, colours and fonts](#brand)
+7. [Demo script (D-01 to D-09)](#demo-script-d-01-to-d-09) and the technical reference below it
+
+## Run it on your computer (Windows, step by step)
+
+You only need one program: **Docker Desktop**. You do not need Node.js or PostgreSQL. Docker runs both the app and its database for you.
+
+**Step 1. Install Docker Desktop (once)**
+
+1. Download it from https://www.docker.com/products/docker-desktop and install it with the default options.
+2. Restart the computer if the installer asks you to.
+3. Open Docker Desktop and wait until the bottom left corner says **Engine running**. You can skip the sign in.
+
+**Step 2. Unzip the project**
+
+1. Right click `GoPay Liberia App.zip` and choose **Extract All**.
+2. Put the extracted folder somewhere simple, for example `Documents\GoPay Liberia App`.
+
+**Step 3. Run the setup (once)**
+
+1. Open the `GoPay Liberia App` folder.
+2. Double click **Setup GoPay.cmd**. A black window opens and goes through 4 steps.
+3. The first time it downloads about 300 MB, so it can take 5 to 10 minutes. Leave the window open.
+4. When it finishes, it shows the web address, the usernames and **your password**, and opens the portal in your browser.
+
+The password is made fresh on your computer. It is also saved in the `.env` file in the folder, so you can open that file with Notepad and look for `DEMO_PASSWORD` if you forget it.
+
+If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The file only runs Docker commands in this folder.
+
+**Step 4. Every day after that**
+
+| To do this | Double click |
+| --- | --- |
+| Start the app | **Start GoPay.cmd** (Docker Desktop must be open) |
+| Stop the app | **Stop GoPay.cmd** |
+
+Your demo data is kept between starts.
+
+**Addresses**
+
+| What | Address |
+| --- | --- |
+| Government portal | http://localhost:3000 |
+| Citizen payment app (open it on a phone sized window too) | http://localhost:3000/citizen |
+
+**If something goes wrong**
+
+| What you see | What to do |
+| --- | --- |
+| "Docker Desktop is not running" | Open Docker Desktop, wait for **Engine running**, run the file again |
+| "port is already allocated" or the page does not load | Another program is using port 3000. Close it (or another copy of this app) and run **Start GoPay.cmd** again |
+| "The demo data did not load" | Wait one minute (the database is still starting) and run **Setup GoPay.cmd** again. It is safe to run it twice |
+| Wrong username or password | Use the password shown at the end of setup, or the `DEMO_PASSWORD` line in `.env` |
+| You want a clean start | In Docker Desktop, delete the **gopay** container group and its **gopay_pgdata** volume, then run **Setup GoPay.cmd** again |
+
+**Keep these private.** Never send the `.env` file to anyone, never put it on GitHub, and never put a password or key in a screenshot or slide. Each teammate gets their own `.env` from the setup file.
+
+## Run it from the command line (Windows PowerShell)
+
+The same result as **Setup GoPay.cmd**, typed by hand. Docker Desktop must be running. Run one line at a time:
+
+```powershell
+cd "$HOME\Documents\GoPay Liberia App"                  # 1. go to the folder
+powershell -ep Bypass -File scripts\make-env.ps1          # 2. make .env with fresh secrets
+docker compose up --build -d                              # 3. build and start the app and database
+docker compose run --rm app node scripts/seed.js --demo   # 4. load the demo data (once)
+start http://localhost:3000                               # 5. open the portal
+Select-String DEMO_PASSWORD .env                          # your password
+```
+
+Every day after that: `docker compose up -d` to start, `docker compose stop` to stop, `docker compose logs -f app` to see the app's messages. `docker compose down -v` wipes everything, including the demo data.
+
+### Without Docker (Windows PowerShell)
+
+Install Node.js 20.6 or newer and PostgreSQL 16 first. Then:
+
+```powershell
+psql -U postgres -c "CREATE DATABASE gopay;"
+Copy-Item .env.example .env
+notepad .env    # set DATABASE_URL=postgres://postgres:YOUR_DB_PASSWORD@localhost:5432/gopay, JWT_SECRET and DEMO_PASSWORD
+npm ci
+node --env-file=.env scripts/seed.js --demo
+node --env-file=.env src/server.js        # keep this window open; Ctrl + C stops it
+```
+
+Run the tests on an empty throwaway database (the end to end test wipes it):
+
+```powershell
+psql -U postgres -c "CREATE DATABASE gopay_test;"
+$env:TEST_DATABASE_URL = "postgres://postgres:YOUR_DB_PASSWORD@localhost:5432/gopay_test"
+npm test
+```
+
+## Run it on a Mac or Linux
+
+Install Docker Desktop, open a terminal in the project folder, and run these one at a time:
+
+```bash
+cp .env.example .env
+# open .env in a text editor and fill in:
+#   JWT_SECRET=      a long random text (run: openssl rand -hex 32)
+#   DEMO_PASSWORD=   at least 10 characters, this is the password for every demo user
+# and add a new line:
+#   POSTGRES_PASSWORD=   any long random text
+docker compose up --build -d
+docker compose run --rm app node scripts/seed.js --demo
+```
+
+Then open http://localhost:3000. Stop it with `docker compose stop` and start it again with `docker compose up -d`.
+
+## Tour of the app in 15 minutes
+
+Sign in with each account in this order. Every account uses the same password (your `DEMO_PASSWORD`). Use **Log out** in the profile menu at the top right to switch accounts.
+
+| User | Role | What it can do |
+| --- | --- | --- |
+| `admin` | Portal administrator (hub operator) | Agencies, users, hub view, trace a payment, all reports |
+| `mof.maker` | Maker, Ministry of Finance (Demo) | Upload a payroll file and submit it |
+| `mof.checker` | Checker, Ministry of Finance (Demo) | Approve or reject a submitted batch |
+| `lra.revenue` | Revenue administrator, Liberia Revenue Authority (Demo) | Services, split rules, payment references, revenue reports |
+
+**1. Admin (3 minutes)**
+
+1. Sign in as `admin`. The badge at the top shows **MOCK HUB**, which means the app is using its built in simulated switch and DFSPs.
+2. Open **Agencies**. Use the search box, then click **Register agency** to see the form (Agency, Contact, Disbursements G2P, Collections P2G). Close it with Esc.
+3. Open **Users**. Click **Add user** to see how makers and checkers are linked to an agency.
+
+**2. Pay people: G2P (5 minutes)**
+
+1. Log out and sign in as `mof.maker`. Open **New payment batch** and upload `data/payroll-nov-2026-BAD.csv` from this folder. The portal lists every bad row with its row number and the reason.
+2. Upload `data/payroll-nov-2026-corrected.csv` instead (control count 16, USD 2390.50) and submit it.
+3. Log out and sign in as `mof.checker`. Open **Waiting for approval**, open the batch and approve it. Watch **Progress: X of Y records processed**.
+4. Open the batch tabs: per record status, **Notifications** (the SMS each person received), **Reconciliation**, the settlement summary and the audit trail. Four rows fail on purpose: one unregistered number, one rejected by the wallet, one timeout, and one held at a different DFSP from the file.
+
+**3. Collect fees and split them: P2G (5 minutes)**
+
+1. Log out and sign in as `lra.revenue`. Open **Services and split rules**. Each service has a split rule (agency A, partner B, hub fee, DFSP fee, treasury N). Click a rule to see its versions.
+2. Open **Payment references** and click one to see its status and trace.
+3. Open http://localhost:3000/citizen in a phone sized window. Pick a demo wallet and pay `LRA-D-0001` (LRD 2,500.00) and `LRA-C-0001` (USD 48.75). You get a receipt.
+4. Back in the portal as `lra.revenue`, open **Dashboard**. The split cards show A, B, the hub and DFSP fees (amber, taken out of C) and the treasury share N (green). Open **Reports** for the split report, reconciliation and the **Test set (RS-04)** tab.
+
+**4. Try the exceptions (2 minutes)**
+
+In the citizen app: pay an unknown reference, pay the same reference twice, or use wallet `231555000002` (not enough money). Each one is refused with a clear message and nothing is split.
+
+Demo wallets: `231555000001` has money, `231555000002` has a low balance, and `231555000003` always times out.
+
+The full judged order is in the [Demo script](#demo-script-d-01-to-d-09) below. Screens of every page are in `docs/App Screens`.
+
+## What we have done so far
+
+Chief shared the original source code (the paynana app). We kept that folder untouched and did all our work in this copy. The original already covered both use cases on its own simulated switch, with 26 passing tests and a revenue split that matched the brief. What it could not do was talk to the hackathon environment, which runs on Pivotal. Since then we have:
+
+**Connected it to the hackathon environment (Pivotal)**
+- Wrote a Pivotal connector (`src/mojaloop/pivotalClient.js`) that pays each G2P record through the Pivotal Connector API, signs every call with the DFSP's private key, checks the receiving DFSP before paying, and follows up on payments that are still pending.
+- Wrote the three backend routes Pivotal calls when a citizen pays us (`src/p2g/pivotalBackendRoutes.js`): find the reference, confirm the amount, and record the payment and its split after the switch commits it.
+- Made the payment type reach our side so a customs reference cannot be paid as a domestic fee (P2G-04).
+- Added a local stand in for Pivotal in the tests, so both use cases are tested end to end with real signatures (`test/pivotal.test.js`).
+
+**Closed the gaps we found in the brief audit** (details in `docs/Track 1 Brief Audit.md`)
+- G2P-12: batch progress shown as records processed and percent.
+- G2P-13: the beneficiary SMS is logged when a payment is confirmed in live mode too.
+- RS-04: a **Test set** screen that runs the judges' official split test file line by line and flags any mismatch.
+- CR-06: architecture and sequence diagrams for both use cases (`docs/diagrams.md`).
+- Licence and attribution: Apache 2.0 `LICENSE` and `Third Party Notices.md`.
+
+**Redesigned the portal as GoPay Liberia**
+- New name, solid colour sign in page, and a separate phone layout for sign in.
+- Cleaner pages: search and filters on every list, forms in a side panel, no filler text.
+- Distinct cards for fees and the treasury share on the dashboard.
+
+**Checked it**
+- 33 automated tests pass: the original 26 plus the new Pivotal, test set and change password tests.
+- The demo steps D-01 to D-09 all pass on the simulated switch.
+
+## What is still open
+
+| Item | Waiting on |
+| --- | --- |
+| One live G2P payment (team5 to a wallet5 test number) | Ready to run from a team laptop: we are Team 5, with DFSPs `team5` and `wallet5`, and we have the Pivotal address and both keys |
+| One live P2G payment (wallet5 citizen to our agency at team5) | A public address for our app, and the trainers pointing the team5 connector at it |
+| Agency alias registered in the hub (P2G-01) | The trainers |
+| Settlement report from the hub | Access to the hub reporting API, if teams get it |
+| QR code on the payment notice (RS-B2) | Not built yet |
+| Slides, problem statement, adoption plan, backup video, rehearsal | The team |
+
+## Demo script (D-01 to D-09)
+
+| Step | Do this | Files and values |
+| --- | --- | --- |
+| D-01 | As `admin`: Agencies → register (payer DFSP `gov-payer-dfsp`, funding account `MOF-PAYROLL`), then Users → add a maker and a checker | |
+| D-02 | As the maker: New payment batch → upload the bad file. 7 rows are flagged with the row number and reason. Then upload the corrected file | Bad file: `data/payroll-nov-2026-BAD.csv`, control count 16, USD 1863.75. Corrected: `data/payroll-nov-2026-corrected.csv`, 16, USD 2390.50 |
+| D-03 | Maker submits; the checker approves. Show the dashboard and the Notifications tab. Upload the over-limit file, approve it, and it is held | `data/pension-arrears-OVER-LIMIT.csv`, 10, USD 25000.00 |
+| D-04 | Disbursement report (CSV/PDF), Reconciliation tab, Settlement summary, Audit trail. Export the failed records, fix the unregistered number, and resubmit as a linked batch (Original batch = the first batch's ID) | |
+| D-05 | As `lra.revenue`: Services and split rules. Aliases, services, and both rules from section 5.4 (already seeded by `--demo`) | |
+| D-06 | Open `/citizen` on a phone. Pay `LRA-D-0001` (domestic, LRD 2,500.00) and `LRA-C-0001` (customs, USD 48.75). Show the receipts, then Reports → split report | Expected splits match the brief exactly |
+| D-07 | Exceptions: unknown reference, paying a reference twice, the test-only changed amount, wallet `231555000002` (no funds). Then save a new rule version and pay `LRA-D-0002` to show v2 applied | |
+| D-08 | Reports → split, distribution, reconciliation; Dashboard. "Demo: seed a mismatch" shows RS-B3 flagging. Reports → Test set (RS-04) runs the judges' official test set line by line | `data/split test set example.csv` |
+| D-09 | Bonus items: IFMIS mapping (`data/ifmis-export-nov-2026.csv`, 6 rows, USD 1395.00), scheduling, the API, distribution, 5k throughput | See `docs/requirements-checklist.md` |
+
+The corrected payroll file deliberately keeps four rows that fail at execution: row 13 is unregistered (3204), row 14 is rejected by the payee (5101), row 15 times out (3303), and row 16 is held at a different DFSP from the one in the file.
+
+## Connecting to the hackathon environment (pivotal mode)
+
+The hackathon hub is reached through Pivotal, not through SDK scheme adapters. Pivotal mode is built for that and is covered by `test/pivotal.test.js`, which runs both use cases against a local stand in that enforces the Pivotal API v1.0.3 rules.
+
+**How each use case travels**
+
+| Step | G2P (we pay) | P2G (citizens pay us) |
+| --- | --- | --- |
+| Discovery | `POST /secured/sendmoney` per record. The party that comes back is checked against the DFSP in the file; a mismatch is declined with `acceptParty: false` before any quote | The connector calls our `find_user_quote?mobile=<reference>` |
+| Agreement | `PUT /secured/sendmoney/{id}` with `acceptParty: true` and the amount | The connector calls our `calculate_fee`: the amount must equal the amount due (P2G-06), and the reference is reserved (P2G-07) |
+| Transfer | `PUT /secured/sendmoney/{id}` with `acceptQuote: true`. A `PENDING` answer is followed up with `GET /secured/transferStatus/{id}` | After the hub commits, the connector calls our `credit_amount`: the reference is marked Paid, receipts are issued and the split is recorded |
+
+**Rules the connector follows**
+
+- Every call is signed: a raw RS256 JWT in `Authorization` (no `Bearer`), whose payload is the request body. `GET transferStatus` uses the signed protected header (`uri`, `method`, `date`, a fresh `nonce`).
+- `fspiop-source` is always the payer DFSP and equals `from.fspId`.
+- Pivotal accepts letters and digits only in `idValue`. A P2G payee ID is the agency alias followed by the reference, so alias `LRA-CUS` with reference `LRA-C-0001` travels as `LRACUSLRAC0001`. The connector drops `idSubValue`, so this is how the payment type reaches the agency backend, which refuses a reference of the wrong type (P2G-04). `MOF-PAYROLL` travels as `MOFPAYROLL`.
+- After the switch confirms a G2P credit, the portal logs the beneficiary's SMS (G2P-13, simulated SMS as the brief allows).
+- Amounts are sent in canonical form: `2500.00` is sent as `2500`.
+- Pivotal transfer IDs are 26 character ULIDs. The database stores UUIDs, so each ULID is converted to the UUID with the same 128 bits. The conversion is exact and reversible.
+- A transfer with no final answer stays In progress. It is never reported as failed, so it is never paid twice.
+- Pivotal has no bulk call, so G2P sends one payment per record with `G2P_CONCURRENCY` running at once.
+
+**Reconciliation without hub admin access.** If `HUB_REPORTING_URL` and `HUB_CENTRAL_SETTLEMENT_URL` are set, the hub's own reports are used. If not, every transfer the app sent or received is kept in the `pivotal_transfer` table and its final state and amount are confirmed with the switch through `GET /secured/transferStatus`. The settlement summary then uses one window named `PIVOTAL`. The funds check (G2P-09) uses the hub's net debit cap when `HUB_CENTRAL_LEDGER_ADMIN_URL` is set, and `PIVOTAL_FUNDS_<CURRENCY>` minus what the app has already sent when it is not.
+
+**Set up, one step at a time**
+
+1. Copy `.env.example` to `.env`. Set `MOJALOOP_MODE=pivotal` and `PIVOTAL_URL` (from the trainers).
+2. Put the private key for each DFSP the app plays in a folder outside this project, then list them in `PIVOTAL_SIGNING_KEYS`, for example `gov-payer-dfsp=C:\keys\team1-privatekey.pem;citizen-dfsp=C:\keys\wallet1-privatekey.pem`. Never commit key files.
+3. As `admin` in the portal, register the agencies with the DFSP IDs the trainers gave you (payer DFSP for G2P, collection DFSP for P2G).
+4. Ask the trainers to set the collection DFSP's Pivotal ThitsaWallet connector to `BACKEND_ENDPOINT=<this app>/pivotal-backend/<collection DFSP id>/`, `IS_CALCULATE_FEE=false` and `SUPPORTED_CURRENCIES=USD,LRD`. Restrict `/pivotal-backend` to the connector, or set `PIVOTAL_BACKEND_ALLOW_IPS`.
+5. For the citizen demo app, set `CITIZEN_DFSP_ID` (a wallet DFSP whose key you hold) and `CITIZEN_DEMO_MSISDNS`.
+6. Start the app with `npm start` and pay one small G2P batch and one P2G reference before the demo.
+
+**Questions for the mentors before the demo**
+
+- Which DFSP IDs are ours, and which private key belongs to each? (Only wallet1 to wallet3 keys were shared.)
+- Which `idType` should a P2G payment reference use? (`PIVOTAL_REFERENCE_ID_TYPE`, default `ACCOUNT_ID`.)
+- Are `AUTO_ACCEPT_PARTY` and `AUTO_ACCEPT_QUOTE` off for our DFSPs? Both work, but the DFSP mismatch check needs party acceptance to be manual.
+- Can our backend URL be reached by the collection DFSP's connector, and from which address?
+- Is any hub reporting or central ledger API open to teams? If yes, set the `HUB_*` URLs.
+- Which transactionType and subScenario does the scheme expect for each use case?
+
+**Known limits in pivotal mode**
+
+- `credit_amount` does not tell us the payer DFSP, so P2G payments arrive with payer DFSP `unknown` and RS-09 cannot show DFSP fees per payer DFSP.
+- `calculate_fee` and `credit_amount` carry no currency, so a payment with the right number in the wrong currency is not caught at the quote.
+- A citizen whose payment fails after the quote waits for the reservation to expire (`P2G_RESERVATION_MINUTES`, default 5) before paying that reference again.
+- Reconciliation confirms the transfers the app knows about. A transfer committed to us that never reached `credit_amount` is not discovered without the hub reporting API.
+
+## Connecting through SDK scheme adapters (sdk mode)
+
+1. Run an SDK scheme adapter for each DFSP the app plays:
+   - **Government payer DFSP**: the app calls its Outbound API (`SDK_GOV_OUTBOUND_URL`). Set its `BACKEND_ENDPOINT` to `<app>/sdk-backend` so bulk results come back to `PUT /sdk-backend/bulkTransactions/{id}`.
+   - **Agency payee DFSP**: set its `BACKEND_ENDPOINT` to `<app>/sdk-backend`. Turn on the commit notification so the app receives `PUT /transfers/{id}` when a payment is committed.
+   - **Citizen payer DFSP** (for the demo): the citizen app calls its Outbound API (`SDK_CITIZEN_OUTBOUND_URL`). Set `CITIZEN_DFSP_ID` and `CITIZEN_DEMO_MSISDNS`.
+2. Register in the hub: beneficiary MSISDNs at the payee DFSPs, the government funding party, and each agency alias (`BUSINESS` party type) against the agency's DFSP.
+3. Set `HUB_CENTRAL_LEDGER_ADMIN_URL` (NDC and position for G2P-09) and `HUB_CENTRAL_SETTLEMENT_URL` (windows).
+4. **Before the demo, check `hubTransfers()` in `src/mojaloop/sdkClient.js` against your hub's reporting API.** The path and fields vary by deployment, and the settlement summary and both reconciliations depend on it.
+5. Set `SDK_BACKEND_TOKEN`, or restrict `/sdk-backend` at the network level so only the adapters can reach it.
+
+The sdk connector is written against the Mojaloop SDK scheme adapter Outbound and Backend APIs and has not been run against a live hub. For the hackathon, use pivotal mode. Everything above the connector is shared with the mock and covered by tests.
+
+## Developer setup (Node.js and PostgreSQL, without Docker)
+
+```bash
+cp .env.example .env            # set JWT_SECRET (e.g. `openssl rand -hex 32`) and DEMO_PASSWORD (10+ characters)
+npm ci
+createdb paynana                # or point DATABASE_URL at any PostgreSQL 14+ database
+set -a; . ./.env; set +a
+npm run seed:demo               # admin + mock hub + demo agencies, users, services and references
+npm start                       # http://localhost:3000   citizen app: http://localhost:3000/citizen
+```
+
+Or with Docker:
+
+```bash
+cp .env.example .env            # set JWT_SECRET and DEMO_PASSWORD
+docker compose up --build -d
+docker compose run --rm app node scripts/seed.js --demo
+```
+
+Use `npm run seed` (no `--demo`) to start clean, with only the admin user and the mock hub. That suits the live demo, where D-01 registers the agency on stage.
+
+
+## Tests
+
+```bash
+createdb paynana_test
+TEST_DATABASE_URL=postgres://.../paynana_test npm test
+```
+
+`test/pivotal.test.js` runs G2P and P2G in pivotal mode against a local stand in for Pivotal that checks every signature. The end-to-end test wipes that database, then runs the official demo order (D-01 to D-08), every exception scenario, and the bonus items, including a 5,000-record batch. Unit tests check the split engine against both worked examples, the rounding rule, and about 200 generated amounts per rule that must add back to G exactly.
+
+## Scaling note (G2P-B3)
+
+On the mock hub, 5,000 records validate in under 1 s and execute in about 13 s (see `docs/load-test-result.txt`). That is the app's own overhead. On IIPS the switch and DFSP latency dominate, so bulk mode matters: one `/bulkTransactions` call per batch, grouped per payee DFSP by the adapter.
+
+70,000 beneficiaries a month is about 3,500 payments per working day, or roughly 1 payment a second across an 8-hour day. To go further:
+- run lookups with bounded concurrency (`G2P_CONCURRENCY`);
+- split very large batches into several bulk calls;
+- move execution to a separate worker process reading from a queue.
+
+The database design (one row per record, keyed by transfer ID) already supports this.
+
+## Project layout
+
+```
+src/
+  app.js, server.js, config.js, auth.js, audit.js, errors.js, money.js
+  db/schema.sql            tables; audit, split and rule tables are insert-only (triggers)
+  mojaloop/                connector interface: mockHub.js (simulated IIPS), pivotalClient.js (hackathon), sdkClient.js (SDK adapters)
+  g2p/                     template and parsing, validation, batch workflow, reports, routes
+  p2g/                     split engine, payee backend (+ /pivotal-backend and /sdk-backend routes), admin routes, citizen API, reports
+  admin/routes.js          agencies, users, hub views
+public/                    portal (index.html, app.js) and citizen app (citizen.html, citizen.js)
+scripts/seed.js            seeding (passwords from DEMO_PASSWORD)
+data/                      demo payment files
+docs/                      requirements checklist, diagrams, screenshots, load-test result
+test/                      unit and end-to-end tests
+```
+
+## Known limits (hackathon scope)
+
+- RS-B2 (a QR code on the payment notice) is not built.
+- The citizen app is a payer DFSP simulator: it has no login of its own and lets you pick a demo wallet.
+- There is no rate limiting or MFA, and sessions are a 12-hour JWT cookie. Fine for the sandbox, not for production.
+- Hub and DFSP fees are configured in the split engine. They are not read from the switch's own fee settings.
+- In sdk mode, a bulk record with no result before the bulk expiry stays In progress. It is deliberately never marked failed, so it cannot be paid twice. Check it in the hub before resubmitting.
+
+## Brand
+
+The official logo, emblem, app icons, colours and fonts are in `docs/brand`. Open `docs/brand/GoPay Brand Guide.png` before making slides or screens. Use `GoPay Official Logo.png` (with the line "Pay every citizen. Collect every fee.") on title slides and documents, and `GoPay Logo.png` in the app and small spaces. On navy or photos, place the logo on a white panel.
+
+## Licence
+
+Apache License 2.0, see `LICENSE`. Third party components and their licences are listed in `Third Party Notices.md`.

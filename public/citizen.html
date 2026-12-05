@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pay Government · Wallet</title>
+  <link rel="icon" href="/wallet.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0F6B4F">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    body { background: #eef2f6; }
+    .phone { max-width: 440px; margin: 0 auto; min-height: 100vh; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+    .bar { background: #0f6b4f; color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 10px; }
+    .bar .t { font-weight: 700; font-size: 17px; } .bar .bal { margin-left: auto; font-size: 13px; text-align: right; opacity: .95; }
+    .pad { padding: 18px; }
+    .big { width: 100%; padding: 14px; font-size: 16px; border-radius: 10px; margin-top: 12px; }
+    .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .choice button { padding: 18px 10px; border-radius: 10px; font-size: 15px; }
+    .choice button.sel { border: 2px solid #0f6b4f; background: #eaf6f1; font-weight: 700; }
+    .bill { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-top: 12px; }
+    .bill .amt { font-size: 28px; font-weight: 800; margin: 6px 0; }
+    .rc { text-align: center; } .rc .tick { font-size: 44px; color: var(--ok); }
+    button.go { background: #0f6b4f; color: #fff; border-color: #0f6b4f; }
+    .steps { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .test { margin-top: 18px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="phone" id="app"></div>
+  <script src="/ui.js"></script>
+  <script src="/citizen.js"></script>
+</body>
+</html>

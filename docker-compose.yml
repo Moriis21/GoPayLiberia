@@ -1,0 +1,28 @@
+# Local demo stack: PostgreSQL and the app with the built-in mock hub.
+# On Windows, double click "Setup GoPay.cmd" once, then "Start GoPay.cmd" and "Stop GoPay.cmd".
+# By hand:  copy .env.example to .env (set JWT_SECRET, DEMO_PASSWORD and POSTGRES_PASSWORD), then
+#           docker compose up --build -d
+#           docker compose run --rm app node scripts/seed.js --demo
+name: gopay
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: paynana
+      POSTGRES_USER: paynana
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paynana-local-only}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paynana"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://paynana:${POSTGRES_PASSWORD:-paynana-local-only}@db:5432/paynana
+    ports: ["3000:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+volumes:
+  pgdata:

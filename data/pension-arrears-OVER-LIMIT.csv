@@ -1,0 +1,11 @@
+row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description
+1,Amara Kollie,PEN-2001,MSISDN,231770000021,wallet-a,2500.00,USD,Pension arrears
+2,Joseph Togba,PEN-2002,MSISDN,231770000022,wallet-a,2500.00,USD,Pension arrears
+3,Fatu Sirleaf,PEN-2003,MSISDN,231770000023,wallet-a,2500.00,USD,Pension arrears
+4,Musu Kamara,PEN-2004,MSISDN,231770000024,wallet-a,2500.00,USD,Pension arrears
+5,Emmanuel Doe,PEN-2005,MSISDN,231770000025,wallet-a,2500.00,USD,Pension arrears
+6,Comfort Weah,PEN-2006,MSISDN,231770000026,wallet-a,2500.00,USD,Pension arrears
+7,Varney Johnson,PEN-2007,MSISDN,231770000027,wallet-a,2500.00,USD,Pension arrears
+8,Hawa Flomo,PEN-2008,MSISDN,231770000028,wallet-a,2500.00,USD,Pension arrears
+9,Prince Kpoto,PEN-2009,MSISDN,231770000029,wallet-a,2500.00,USD,Pension arrears
+10,Ruth Tarr,PEN-2010,MSISDN,231770000030,wallet-a,2500.00,USD,Pension arrears

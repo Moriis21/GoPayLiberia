@@ -1,0 +1,17 @@
+row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description
+1,Amara Kollie,EMP-1001,MSISDN,231770000001,wallet-a,127.25,USD,November 2026 salary
+2,Joseph Togba,EMP-1002,MSISDN,231880000002,bank-b,134.50,USD,November 2026 salary
+3,Fatu Sirleaf,EMP-1003,MSISDN,231770000003,wallet-a,141.75,USD,November 2026 salary
+4,Musu Kamara,EMP-1004,MSISDN,231880000004,bank-b,149.00,USD,November 2026 salary
+5,Emmanuel Doe,EMP-1005,MSISDN,231770000005,wallet-a,156.25,USD,November 2026 salary
+6,Comfort Weah,EMP-1006,MSISDN,231880000006,bank-b,163.50,USD,November 2026 salary
+7,Varney Johnson,EMP-1007,MSISDN,231770000007,wallet-a,170.75,USD,November 2026 salary
+8,Hawa Flomo,EMP-1008,MSISDN,231880000008,bank-b,178.00,USD,November 2026 salary
+9,Prince Kpoto,EMP-1009,MSISDN,231770000009,wallet-a,185.25,USD,November 2026 salary
+10,Ruth Tarr,EMP-1010,MSISDN,231880000010,bank-b,192.50,USD,November 2026 salary
+11,Momo Gbeh,EMP-1011,MSISDN,231770000011,wallet-a,199.75,USD,November 2026 salary
+12,Esther Massaquoi,EMP-1012,MSISDN,231880000012,bank-b,207.00,USD,November 2026 salary
+13,Unregistered Person,EMP-1013,MSISDN,231771234567,wallet-a,90.00,USD,November 2026 salary
+14,Rejecting Wallet Holder,EMP-1014,MSISDN,231770000099,wallet-a,95.00,USD,November 2026 salary
+15,Slow Bank Customer,EMP-1015,MSISDN,231880000098,bank-b,99.00,USD,November 2026 salary
+16,Wrong Dfsp Person,EMP-1016,MSISDN,231770000016,bank-b,101.00,USD,November 2026 salary

@@ -1,0 +1,281 @@
+-- GoPay Liberia (Loop Masters), Track 1: G2P disbursement + P2G collection with revenue split
+-- Amounts are NUMERIC(18,2). Audit, split records and split rules are insert-only (triggers below).
+
+CREATE TABLE IF NOT EXISTS agency (
+  id              SERIAL PRIMARY KEY,
+  name            TEXT NOT NULL,
+  code            TEXT NOT NULL UNIQUE,
+  contact_person  TEXT NOT NULL,
+  contact_email   TEXT,
+  currencies      TEXT[] NOT NULL,              -- {USD}, {LRD} or {USD,LRD}
+  payer_dfsp_id   TEXT NOT NULL,                -- payer DFSP the agency pays from (G2P)
+  funding_account TEXT NOT NULL,                -- funding / collection account identifier
+  collection_dfsp_id TEXT,                      -- payee DFSP holding the collection account (P2G)
+  status          TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_user (
+  id            SERIAL PRIMARY KEY,
+  agency_id     INT REFERENCES agency(id),      -- NULL for portal administrators
+  username      TEXT NOT NULL UNIQUE,
+  full_name     TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  role          TEXT NOT NULL CHECK (role IN ('ADMIN','MAKER','CHECKER','REVENUE_ADMIN')),
+  active        BOOLEAN NOT NULL DEFAULT true,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by    TEXT NOT NULL
+);
+
+-- ---------- UC-1 G2P ----------
+CREATE TABLE IF NOT EXISTS batch (
+  id              SERIAL PRIMARY KEY,
+  agency_id       INT NOT NULL REFERENCES agency(id),
+  parent_batch_id INT REFERENCES batch(id),
+  programme       TEXT NOT NULL,
+  period          TEXT NOT NULL,
+  control_count   INT NOT NULL,
+  control_totals  JSONB NOT NULL,               -- {"USD":"1234.50"}
+  file_name       TEXT,
+  status          TEXT NOT NULL,
+  status_message  TEXT,
+  validation_summary JSONB,
+  submitted_by    TEXT,
+  submitted_at    TIMESTAMPTZ,
+  decided_by      TEXT,
+  decided_at      TIMESTAMPTZ,
+  reject_reason   TEXT,
+  scheduled_at    TIMESTAMPTZ,
+  execution_started_at  TIMESTAMPTZ,
+  execution_finished_at TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS batch_record (
+  id               SERIAL PRIMARY KEY,
+  batch_id         INT NOT NULL REFERENCES batch(id),
+  row_no           INT NOT NULL,
+  beneficiary_name TEXT,
+  beneficiary_id   TEXT,
+  id_type          TEXT,
+  id_value         TEXT,
+  payee_dfsp_id    TEXT,
+  amount           NUMERIC(18,2),
+  currency         TEXT,
+  description      TEXT,
+  raw              JSONB NOT NULL,
+  status           TEXT NOT NULL,             -- VALIDATED | REJECTED_AT_VALIDATION | EXCLUDED | IN_PROGRESS | COMPLETED | FAILED
+  validation_errors JSONB,
+  transfer_id      UUID,
+  resolved_dfsp_id TEXT,
+  resolved_name    TEXT,
+  error_code       TEXT,
+  error_reason     TEXT,
+  settlement_window_id TEXT,
+  completed_at     TIMESTAMPTZ,
+  source_record_id INT REFERENCES batch_record(id), -- original failed record when resubmitted
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS batch_record_batch_idx ON batch_record(batch_id);
+CREATE UNIQUE INDEX IF NOT EXISTS batch_record_transfer_idx ON batch_record(transfer_id) WHERE transfer_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS notification (
+  id          SERIAL PRIMARY KEY,
+  transfer_id UUID NOT NULL,
+  dfsp_id     TEXT NOT NULL,
+  recipient   TEXT NOT NULL,
+  message     TEXT NOT NULL,
+  sent_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ---------- UC-2 P2G ----------
+CREATE TABLE IF NOT EXISTS agency_alias (
+  alias        TEXT PRIMARY KEY,              -- e.g. LRA-DOM
+  agency_id    INT NOT NULL REFERENCES agency(id),
+  payment_type TEXT NOT NULL CHECK (payment_type IN ('DOMESTIC','CUSTOMS')),
+  UNIQUE (agency_id, payment_type)
+);
+
+CREATE TABLE IF NOT EXISTS service (
+  id           SERIAL PRIMARY KEY,
+  agency_id    INT NOT NULL REFERENCES agency(id),
+  code         TEXT NOT NULL,
+  name         TEXT NOT NULL,
+  payment_type TEXT NOT NULL CHECK (payment_type IN ('DOMESTIC','CUSTOMS')),
+  currency     TEXT NOT NULL,
+  fee_mode     TEXT NOT NULL CHECK (fee_mode IN ('FIXED','VARIABLE')),
+  fixed_amount NUMERIC(18,2),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by   TEXT NOT NULL,
+  UNIQUE (agency_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS split_rule (
+  id             SERIAL PRIMARY KEY,
+  service_id     INT NOT NULL REFERENCES service(id),
+  version        INT NOT NULL,
+  effective_from TIMESTAMPTZ NOT NULL,
+  parties        JSONB NOT NULL,   -- [{party:'AGENCY'|'PARTNER', type:'PERCENT'|'FLAT', value, account, dfsp, priority}]
+  hub_fee        JSONB NOT NULL,   -- {type, value}
+  dfsp_fee       JSONB NOT NULL,   -- {type, value}
+  treasury_account TEXT NOT NULL,
+  treasury_dfsp    TEXT NOT NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by     TEXT NOT NULL,
+  UNIQUE (service_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS payment_obligation (
+  reference     TEXT PRIMARY KEY,
+  agency_id     INT NOT NULL REFERENCES agency(id),
+  service_id    INT NOT NULL REFERENCES service(id),
+  payment_type  TEXT NOT NULL,
+  taxpayer_name TEXT NOT NULL,
+  amount_due    NUMERIC(18,2) NOT NULL,
+  currency      TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'UNPAID' CHECK (status IN ('UNPAID','RESERVED','PAID')),
+  reserved_transfer_id UUID,
+  reserved_until TIMESTAMPTZ,
+  payer_dfsp_id TEXT,
+  transfer_id   UUID,
+  paid_at       TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS receipt (
+  receipt_no   TEXT PRIMARY KEY,
+  reference    TEXT NOT NULL REFERENCES payment_obligation(reference),
+  transfer_id  UUID NOT NULL,
+  party        TEXT NOT NULL CHECK (party IN ('CITIZEN','AGENCY')),
+  service_name TEXT NOT NULL,
+  amount       NUMERIC(18,2) NOT NULL,
+  currency     TEXT NOT NULL,
+  issued_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS split_record (
+  transfer_id   UUID PRIMARY KEY,
+  reference     TEXT NOT NULL,
+  agency_id     INT NOT NULL,
+  payment_type  TEXT NOT NULL,
+  service_id    INT NOT NULL,
+  rule_id       INT NOT NULL,
+  rule_version  INT NOT NULL,
+  currency      TEXT NOT NULL,
+  gross         NUMERIC(18,2) NOT NULL,
+  agency_share  NUMERIC(18,2) NOT NULL,
+  partner_share NUMERIC(18,2) NOT NULL,
+  net_government NUMERIC(18,2) NOT NULL,
+  hub_fee       NUMERIC(18,2) NOT NULL,
+  dfsp_fee      NUMERIC(18,2) NOT NULL,
+  treasury_share NUMERIC(18,2) NOT NULL,
+  payer_dfsp_id TEXT NOT NULL,
+  review_flag   BOOLEAN NOT NULL DEFAULT false,
+  review_reason TEXT,
+  committed_at  TIMESTAMPTZ NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (review_flag OR agency_share + partner_share + hub_fee + dfsp_fee + treasury_share = gross)
+);
+CREATE INDEX IF NOT EXISTS split_record_committed_idx ON split_record(agency_id, committed_at);
+
+CREATE TABLE IF NOT EXISTS distribution (
+  id          SERIAL PRIMARY KEY,
+  agency_id   INT NOT NULL,
+  currency    TEXT NOT NULL,
+  period_from TIMESTAMPTZ NOT NULL,
+  period_to   TIMESTAMPTZ NOT NULL,
+  party       TEXT NOT NULL,
+  account     TEXT,
+  dfsp_id     TEXT,
+  amount      NUMERIC(18,2) NOT NULL,
+  status      TEXT NOT NULL,
+  transfer_id UUID,
+  error_code  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by  TEXT NOT NULL
+);
+
+-- ---------- Shared ----------
+CREATE TABLE IF NOT EXISTS audit_log (
+  id        BIGSERIAL PRIMARY KEY,
+  actor     TEXT NOT NULL,
+  action    TEXT NOT NULL,
+  entity    TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  details   JSONB,
+  at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE FUNCTION forbid_change() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION '% is insert-only', TG_TABLE_NAME;
+END; $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS audit_log_ro ON audit_log;
+CREATE TRIGGER audit_log_ro BEFORE UPDATE OR DELETE ON audit_log FOR EACH ROW EXECUTE FUNCTION forbid_change();
+DROP TRIGGER IF EXISTS split_record_ro ON split_record;
+CREATE TRIGGER split_record_ro BEFORE UPDATE OR DELETE ON split_record FOR EACH ROW EXECUTE FUNCTION forbid_change();
+DROP TRIGGER IF EXISTS split_rule_ro ON split_rule;
+CREATE TRIGGER split_rule_ro BEFORE UPDATE OR DELETE ON split_rule FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- ---------- Mock hub (used only when MOJALOOP_MODE=mock) ----------
+CREATE TABLE IF NOT EXISTS mock_position (
+  fsp_id   TEXT NOT NULL,
+  currency TEXT NOT NULL,
+  ndc      NUMERIC(18,2) NOT NULL,
+  position NUMERIC(18,2) NOT NULL DEFAULT 0,  -- positive = net debit
+  PRIMARY KEY (fsp_id, currency)
+);
+CREATE TABLE IF NOT EXISTS mock_party (
+  id_type   TEXT NOT NULL,
+  id_value  TEXT NOT NULL,
+  fsp_id    TEXT NOT NULL,
+  name      TEXT NOT NULL,
+  balance   JSONB,                           -- account balances for payer-side citizens {"USD":"100.00"}
+  behaviour TEXT,                            -- REJECT | TIMEOUT for exception demos
+  PRIMARY KEY (id_type, id_value)
+);
+CREATE TABLE IF NOT EXISTS mock_window (
+  id        SERIAL PRIMARY KEY,
+  state     TEXT NOT NULL,                   -- OPEN | CLOSED | SETTLED
+  opened_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  closed_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS mock_transfer (
+  transfer_id UUID PRIMARY KEY,
+  payer_fsp   TEXT NOT NULL,
+  payee_fsp   TEXT NOT NULL,
+  payee_id    TEXT,
+  amount      NUMERIC(18,2) NOT NULL,
+  currency    TEXT NOT NULL,
+  state       TEXT NOT NULL,                 -- COMMITTED | ABORTED
+  error_code  TEXT,
+  window_id   INT,
+  note        TEXT,
+  extensions  JSONB,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Pivotal mode: every transfer this app sends or receives through the Pivotal connector.
+-- The switch's own state for each one is read back with GET /secured/transferStatus for reconciliation.
+CREATE TABLE IF NOT EXISTS pivotal_transfer (
+  transfer_id   UUID PRIMARY KEY,               -- internal form of the switch transfer ID
+  pivotal_id    TEXT NOT NULL,                  -- the ID exactly as Pivotal issued it (26 character ULID)
+  direction     TEXT NOT NULL,                  -- OUTBOUND | INBOUND
+  purpose       TEXT NOT NULL,                  -- G2P | P2G | DISTRIBUTION
+  payer_fsp     TEXT,
+  payee_fsp     TEXT,
+  payee_id      TEXT,
+  reference     TEXT,
+  amount        NUMERIC(18,2) NOT NULL,
+  currency      TEXT NOT NULL,
+  state         TEXT NOT NULL,                  -- PENDING | COMPLETED | ABORTED | UNKNOWN as last seen
+  switch_amount NUMERIC(18,2),                  -- amount the switch reported when the state became final
+  switch_currency TEXT,
+  confirmed_at  TIMESTAMPTZ,                    -- when transferStatus confirmed a final state
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pivotal_transfer_created_idx ON pivotal_transfer(created_at);

@@ -1,0 +1,294 @@
+// Pivotal mode end to end, against a local stand-in for the Pivotal Connector API.
+// The stand-in enforces the rules of the Pivotal API v1.0.3 specification: RS256 signatures over the exact
+// body, fspiop-source equal to from.fspId, letters and digits only in idValue, canonical amounts, and the
+// signed protected header (uri, method, date, nonce) on GET transferStatus. For P2G it calls this app's
+// /pivotal-backend exactly as the Pivotal ThitsaWallet connector does.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const { execFileSync } = require('node:child_process');
+
+const DB = process.env.TEST_DATABASE_URL;
+if (!DB) { test('pivotal skipped: set TEST_DATABASE_URL', { skip: true }, () => {}); return; }
+
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const request = require('supertest');
+const { Pool } = require('pg');
+
+const ROOT = path.join(__dirname, '..');
+const DFSPS = ['gov-payer-dfsp', 'citizen-dfsp', 'agency-dfsp'];
+const keyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pivotal-keys-'));
+const pub = {};
+for (const f of DFSPS) {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  fs.writeFileSync(path.join(keyDir, `${f}-privatekey.pem`), privateKey.export({ type: 'pkcs8', format: 'pem' }));
+  pub[f] = publicKey;
+}
+
+// ---------- Stand-in for Pivotal ----------
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const newUlid = () => '0' + Array.from(crypto.randomBytes(25), b => B32[b % 32]).join('');
+const DIRECTORY = {
+  '231770000001': { fspId: 'wallet-a', displayName: 'Amara Kollie' },
+  '231880000002': { fspId: 'bank-b', displayName: 'Joseph Togba' },
+  '231770000003': { fspId: 'wallet-a', displayName: 'Fatu Sirleaf' },   // the file says bank-b
+  '231880000004': { fspId: 'bank-b', displayName: 'Musu Kamara' },      // answers PENDING first
+};
+const AMOUNT_RE = /^(0|[1-9]\d{0,17})(\.\d{0,3}[1-9])?$/;
+const ID_RE = /^[A-Za-z0-9]{4,125}$/;
+const stats = { verified: 0, rejected: [], sent: [] };
+const transfers = {};
+const nonces = new Set();
+let appBase;
+
+const fail = (res, code, statusCode, text) => res.status(code).json({ statusCode, message: text, localeMessage: text, detailedDescription: text });
+
+function verify(req, res) {
+  const src = req.get('fspiop-source');
+  const token = req.get('authorization');
+  if (!src || !pub[src] || !token || token.startsWith('Bearer')) { stats.rejected.push('header'); fail(res, 401, '3105', 'Invalid signature'); return null; }
+  try {
+    const decoded = jwt.verify(token, pub[src], { algorithms: ['RS256'], complete: true });
+    if (req.method === 'GET') {
+      const h = decoded.header;
+      if (h.uri !== req.path || h.method !== 'GET' || h.date !== req.get('date') || !h.nonce || nonces.has(h.nonce)) throw new Error('bad protected header');
+      if (!/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(h.date)) throw new Error('bad date');
+      nonces.add(h.nonce);
+      assert.deepEqual(decoded.payload, {});
+    } else {
+      assert.deepEqual(decoded.payload, req.body);
+    }
+  } catch (e) { stats.rejected.push(e.message); fail(res, 401, '3105', 'Invalid signature'); return null; }
+  stats.verified++;
+  return src;
+}
+
+async function backend(dfsp, call, query, body) {
+  const url = `${appBase}/pivotal-backend/${dfsp}/${call}${query ? '?' + new URLSearchParams(query) : ''}`;
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  return { status: r.status, body: await r.json() };
+}
+// How the connector reports a backend error to the payer.
+const connectorError = (res, b) => fail(res, 500, b.statusCode === '3204' ? '3204' : '5000',
+  `{statusCode:${b.statusCode},message:${b.message}}`);
+
+const pivotal = express();
+pivotal.use(express.json());
+pivotal.post('/secured/sendmoney', async (req, res) => {
+  const src = verify(req, res); if (!src) return;
+  const b = req.body;
+  stats.sent.push(b);
+  if (b.from.fspId !== src) return fail(res, 403, '3105', 'fspiop-source must match from.fspId');
+  if (!ID_RE.test(b.to.idValue) || !ID_RE.test(b.from.idValue)) return fail(res, 400, '3101', 'Malformed idValue');
+  if (!AMOUNT_RE.test(b.amount)) return fail(res, 400, '3101', 'Amount is not canonical');
+  if (!b.subScenario || !b.transactionType || !b.homeTransactionId) return fail(res, 400, '3102', 'Missing element');
+  let party;
+  if (b.to.fspId === 'agency-dfsp') {
+    const r = await backend('agency-dfsp', 'find_user_quote', { mobile: b.to.idValue });
+    if (r.status !== 200) return connectorError(res, r.body);
+    party = { idType: b.to.idType, idValue: b.to.idValue, fspId: 'agency-dfsp', displayName: r.body.displayName };
+  } else {
+    const d = DIRECTORY[b.to.idValue];
+    if (!d) return fail(res, 500, '3204', 'Party not found');
+    party = { idType: b.to.idType, idValue: b.to.idValue, ...d };
+  }
+  const id = newUlid();
+  transfers[id] = { id, body: b, party, state: 'WAITING_FOR_PARTY_ACCEPTANCE' };
+  res.json({ transferId: id, homeTransactionId: b.homeTransactionId, to: party, amount: b.amount, currency: b.currency,
+    currentState: 'WAITING_FOR_PARTY_ACCEPTANCE' });
+});
+pivotal.put('/secured/sendmoney/:id', async (req, res) => {
+  const src = verify(req, res); if (!src) return;
+  const t = transfers[req.params.id];
+  if (!t || t.body.from.fspId !== src) return fail(res, 404, '3208', 'Transfer not found');
+  if ('acceptParty' in req.body) {
+    if (!req.body.acceptParty) { t.state = 'ABORTED'; return res.json({ transferId: t.id, currentState: 'ABORTED' }); }
+    if (t.party.fspId === 'agency-dfsp') {
+      const r = await backend('agency-dfsp', 'calculate_fee', null, { mobile: t.body.to.idValue, amount: Number(req.body.amount) });
+      if (r.status !== 200) { t.state = 'ABORTED'; return connectorError(res, r.body); }
+    }
+    t.state = 'WAITING_FOR_QUOTE_ACCEPTANCE';
+    return res.json({ transferId: t.id, to: t.party, currentState: t.state });
+  }
+  if (req.body.acceptQuote) {
+    if (t.body.from.idValue === '231555000002') { t.state = 'ABORTED'; return fail(res, 500, '4001', 'Payer FSP insufficient liquidity'); }
+    if (t.party.fspId === 'agency-dfsp') {
+      t.state = 'COMPLETED';  // committed at the switch, then the payee connector credits the backend
+      await backend('agency-dfsp', 'credit_amount', null, { mobile: t.body.to.idValue, amount: Number(t.body.amount), mojaloopTransferId: t.id });
+      return res.json({ transferId: t.id, currentState: 'COMPLETED' });
+    }
+    if (t.body.to.idValue === '231880000004') { t.state = 'PENDING'; t.pendingPolls = 2; return res.json({ transferId: t.id, currentState: 'PENDING' }); }
+    t.state = 'COMPLETED';
+    return res.json({ transferId: t.id, currentState: 'COMPLETED' });
+  }
+  fail(res, 400, '3100', 'Nothing to accept');
+});
+pivotal.get('/secured/transferStatus/:id', (req, res) => {
+  const src = verify(req, res); if (!src) return;
+  const t = transfers[req.params.id];
+  if (!t || ![t.body.from.fspId, t.party.fspId].includes(src)) return fail(res, 404, '3208', 'TRANSFER_ID_NOT_FOUND');
+  if (t.state === 'PENDING' && --t.pendingPolls <= 0) t.state = 'COMPLETED';
+  res.json({ transferId: t.id, homeTransactionId: t.body.homeTransactionId, currentState: t.state, possibleDispute: false,
+    amount: t.body.amount, currency: t.body.currency, initiatedTimestamp: new Date().toISOString(), errorInformation: null });
+});
+
+// ---------- App under test ----------
+let app, db, pivotalServer, appServer, ml;
+const S = {};
+
+test.before(async () => {
+  pivotalServer = http.createServer(pivotal).listen(0);
+  Object.assign(process.env, {
+    DATABASE_URL: DB, JWT_SECRET: 'pivotal-secret', DEMO_PASSWORD: 'pivotal-password-1', SYNC_EXECUTION: 'true',
+    MOJALOOP_MODE: 'pivotal', PIVOTAL_URL: `http://127.0.0.1:${pivotalServer.address().port}`, PIVOTAL_KEY_DIR: keyDir,
+    PIVOTAL_POLL_INTERVAL_MS: '10', PIVOTAL_FUNDS_USD: '5000', PIVOTAL_FUNDS_LRD: '1000000',
+    CITIZEN_DFSP_ID: 'citizen-dfsp', CITIZEN_DEMO_MSISDNS: '231555000001,231555000002',
+    HUB_CENTRAL_LEDGER_ADMIN_URL: '', HUB_REPORTING_URL: '', HUB_CENTRAL_SETTLEMENT_URL: '',
+  });
+  const p = new Pool({ connectionString: DB });
+  await p.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await p.end();
+  execFileSync('node', [path.join(ROOT, 'scripts/seed.js'), '--demo'], { env: process.env, stdio: 'pipe' });
+  db = require('../src/db');
+  ml = require('../src/mojaloop');
+  app = require('../src/app').buildApp();
+  appServer = http.createServer(app).listen(0);
+  appBase = `http://127.0.0.1:${appServer.address().port}`;
+});
+test.after(async () => { pivotalServer.close(); appServer.close(); await db.pool.end(); });
+
+async function login(username) {
+  const agent = request.agent(app);
+  const r = await agent.post('/api/auth/login').send({ username, password: 'pivotal-password-1' });
+  assert.equal(r.status, 200, r.text);
+  return agent;
+}
+const ok = (r, code = 200) => { assert.equal(r.status, code, r.text); return r.body; };
+
+test('connector: mode, ULID and UUID conversion, wire formats', () => {
+  assert.equal(ml.mode, 'pivotal');
+  for (let i = 0; i < 50; i++) { const u = newUlid(); assert.equal(ml.uuidToUlid(ml.ulidToUuid(u)), u); }
+  assert.equal(ml.toInternalId('not-an-id'), null);
+  assert.equal(ml.wireId('LRA-C-0001'), 'LRAC0001');
+  assert.equal(ml.wireAmount('2500.00'), '2500');
+  assert.equal(ml.wireAmount('48.70'), '48.7');
+  assert.equal(ml.wireAmount('0.05'), '0.05');
+});
+
+test('G2P through Pivotal: signed sendmoney per record, DFSP check, unregistered party, pending then completed', async () => {
+  const maker = await login('mof.maker');
+  const checker = await login('mof.checker');
+  const csv = ['row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description',
+    '1,Amara Kollie,EMP-1,MSISDN,231770000001,wallet-a,100.00,USD,November 2026 salary',
+    '2,Joseph Togba,EMP-2,MSISDN,231880000002,bank-b,50.50,USD,November 2026 salary',
+    '3,Fatu Sirleaf,EMP-3,MSISDN,231770000003,bank-b,25.00,USD,November 2026 salary',
+    '4,Not Registered,EMP-4,MSISDN,231770000099,wallet-a,10.00,USD,November 2026 salary',
+    '5,Musu Kamara,EMP-5,MSISDN,231880000004,bank-b,75.25,USD,November 2026 salary'].join('\n');
+  const b = ok(await maker.post('/api/g2p/batches').attach('file', Buffer.from(csv), 'payroll.csv')
+    .field('programme', 'Teachers').field('period', '2026-11').field('controlCount', '5').field('controlTotalUSD', '260.75'), 201);
+  assert.equal(b.status, 'VALIDATED', JSON.stringify(b.validation_summary));
+  ok(await maker.post(`/api/g2p/batches/${b.id}/submit`));
+  ok(await checker.post(`/api/g2p/batches/${b.id}/approve`));
+
+  const recs = ok(await checker.get(`/api/g2p/batches/${b.id}/records`));
+  const row = n => recs.find(r => r.row_no === n);
+  assert.equal(row(1).status, 'COMPLETED');
+  assert.equal(row(1).resolved_name, 'Amara Kollie');
+  assert.equal(row(2).status, 'COMPLETED');
+  assert.equal(row(3).error_code, 'APP-DFSP-MISMATCH');
+  assert.equal(row(4).error_code, '3204');
+  assert.equal(row(5).status, 'COMPLETED', 'a PENDING transfer is confirmed through transferStatus');
+
+  const sent = stats.sent.filter(s => s.subScenario === 'GOVERNMENT_TO_PERSON');
+  assert.equal(sent.length, 5);
+  assert.ok(sent.every(s => s.from.fspId === 'gov-payer-dfsp' && s.from.idValue === 'MOFPAYROLL' && s.transactionType === 'TRANSFER'));
+  assert.equal(sent.find(s => s.to.idValue === '231770000001').amount, '100');
+  assert.equal(sent.find(s => s.to.idValue === '231880000002').amount, '50.5');
+  assert.equal(transfers[Object.keys(transfers).find(k => transfers[k].body.to.idValue === '231770000003')].state, 'ABORTED',
+    'the mismatched party is declined before any quote');
+
+  const notes = ok(await checker.get(`/api/g2p/batches/${b.id}/notifications`));
+  assert.equal(notes.length, 3, 'G2P-13: one notification per paid beneficiary');
+  assert.deepEqual([...new Set(notes.map(n => n.dfsp_id))].sort(), ['bank-b', 'wallet-a']);
+  assert.match(notes[0].message, /Ministry of Finance/);
+  const rc = ok(await maker.get(`/api/g2p/batches/${b.id}/reconciliation`));
+  assert.equal(rc.matched, true, JSON.stringify(rc));
+  const ss = ok(await maker.get('/api/g2p/settlement-summary?windowId=PIVOTAL'));
+  assert.equal(ss.matched, true, JSON.stringify(ss));
+  assert.deepEqual(ss.lines.map(l => [l.payeeDfsp, l.hubCount, l.hubValue]), [['bank-b', 2, '125.75'], ['wallet-a', 1, '100.00']]);
+});
+
+test('G2P-09 funds check uses PIVOTAL_FUNDS when the hub admin API is not available', async () => {
+  const maker = await login('mof.maker');
+  const checker = await login('mof.checker');
+  const big = ok(await maker.post('/api/g2p/batches').attach('file', fs.readFileSync(path.join(ROOT, 'data/pension-arrears-OVER-LIMIT.csv')), 'big.csv')
+    .field('programme', 'Pension arrears').field('period', '2026-11').field('controlCount', '10').field('controlTotalUSD', '25000.00'), 201);
+  ok(await maker.post(`/api/g2p/batches/${big.id}/submit`));
+  const r = ok(await checker.post(`/api/g2p/batches/${big.id}/approve`));
+  assert.equal(r.status, 'HELD_INSUFFICIENT_FUNDS');
+});
+
+test('P2G through Pivotal: lookup, pay, receipt and split; then every exception', async () => {
+  const c = request(app);
+  const look = ok(await c.post('/api/citizen/lookup').send({ alias: 'LRA-CUS', reference: 'LRA-C-0001' }));
+  assert.equal(look.taxpayerName, 'Kpoto Trading Inc.');
+  assert.equal(look.amountDue, '48.75');
+  const lookupSend = stats.sent.at(-1);
+  assert.deepEqual([lookupSend.to.idValue, lookupSend.to.fspId, lookupSend.subScenario], ['LRACUSLRAC0001', 'agency-dfsp', 'PERSON_TO_GOVERNMENT']);
+  // P2G-04: a domestic reference entered under the customs alias is refused by the agency's backend
+  const wrongType = await c.post('/api/citizen/lookup').send({ alias: 'LRA-CUS', reference: 'LRA-D-0001' });
+  assert.equal(wrongType.status, 422); assert.equal(wrongType.body.appCode, 'APP-REF-TYPE');
+  let { rows: [o] } = await db.query("SELECT status FROM payment_obligation WHERE reference='LRA-C-0001'");
+  assert.equal(o.status, 'UNPAID', 'a lookup never reserves the reference');
+
+  const p1 = ok(await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-CUS', reference: 'LRA-C-0001', amount: '48.75', currency: 'USD' }));
+  assert.ok(p1.receipt, 'citizen receipt issued');
+  const { rows: [split] } = await db.query('SELECT * FROM split_record WHERE transfer_id=$1', [p1.transferId]);
+  assert.deepEqual([split.agency_share, split.partner_share, split.net_government, split.hub_fee, split.dfsp_fee, split.treasury_share],
+    ['4.88', '0.98', '42.89', '0.21', '0.50', '42.18']);
+
+  const p2 = ok(await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-DOM', reference: 'LRA-D-0001', amount: '2500.00', currency: 'LRD' }));
+  assert.ok(p2.receipt);
+  assert.equal(stats.sent.at(-1).amount, '2500');
+
+  let r = await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-CUS', reference: 'LRA-C-0001', amount: '48.75', currency: 'USD' });
+  assert.equal(r.status, 422); assert.equal(r.body.appCode, 'APP-REF-PAID');
+  r = await c.post('/api/citizen/lookup').send({ alias: 'LRA-DOM', reference: 'NOPE-123' });
+  assert.equal(r.status, 422); assert.equal(r.body.errorCode, '3204');
+  r = await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-CUS', reference: 'LRA-C-0002', amount: '100.00', currency: 'USD' });
+  assert.equal(r.status, 422); assert.equal(r.body.appCode, 'APP-AMOUNT-MISMATCH');
+  ({ rows: [o] } = await db.query("SELECT status FROM payment_obligation WHERE reference='LRA-C-0002'"));
+  assert.equal(o.status, 'UNPAID', 'a refused quote does not reserve');
+
+  const rev = await login('lra.revenue');
+  const rc = ok(await rev.get('/api/p2g/reconciliation'));
+  assert.ok(rc.lines.length >= 2, JSON.stringify(rc));
+  assert.deepEqual(rc.differences, [], JSON.stringify(rc));
+});
+
+test('RS-04 official test set runs through the split engine line by line', async () => {
+  const rev = await login('lra.revenue');
+  const example = fs.readFileSync(path.join(ROOT, 'data', 'split test set example.csv'), 'utf8').trim().split('\n');
+  const csv = [example[0] + ',service', ...example.slice(1).map(l => l + ','),
+    'By service,2500.00,,,,,,,,,375.00,100.00,2025.00,10.00,20.25,1994.75,DL-FEE',
+    'Wrong on purpose,48.75,percent,10,percent,2,percent,0.5,flat,0.50,4.87,,,,,,'].join('\n');
+  const d = ok(await rev.post('/api/p2g/split-test').send({ csv }));
+  assert.equal(d.summary.total, 5);
+  assert.equal(d.summary.unbalanced, 0);
+  assert.equal(d.rows[0].result, 'Match'); assert.equal(d.rows[1].result, 'Match'); assert.equal(d.rows[2].result, 'Match');
+  assert.equal(d.rows[3].result, 'Match', JSON.stringify(d.rows[3]));
+  assert.equal(d.rows[4].result, 'Mismatch: A');
+  assert.match(d.csv, /Worked example 1/);
+  const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int n FROM split_record');
+  assert.equal(n, 2, 'only the two real payments have split records: the test set stores nothing');
+});
+
+test('every call to Pivotal carried a valid signature', () => {
+  assert.deepEqual(stats.rejected, []);
+  assert.ok(stats.verified > 15);
+});

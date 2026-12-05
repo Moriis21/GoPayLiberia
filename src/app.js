@@ -1,0 +1,106 @@
+const path = require('path');
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const db = require('./db');
+const ml = require('./mojaloop');
+const auth = require('./auth');
+const { audit } = require('./audit');
+const { HttpError } = require('./errors');
+
+function buildApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '5mb' }));
+  app.use(cookieParser());
+  app.use((req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('X-Frame-Options', 'DENY');
+    res.set('Referrer-Policy', 'same-origin');
+    next();
+  });
+
+  // Adapter-facing backend (sdk mode). Not behind portal login.
+  app.use('/sdk-backend', require('./p2g/payeeRoutes'));
+  // Backend for the Pivotal ThitsaWallet connector (pivotal mode). Not behind portal login.
+  if (ml.mode === 'pivotal') app.use('/pivotal-backend', require('./p2g/pivotalBackendRoutes'));
+
+  app.use(auth.authenticate);
+  const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+  app.post('/api/auth/login', wrap(async (req, res) => {
+    const { user, token } = await auth.login(req.body.username, req.body.password);
+    res.cookie(auth.COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: process.env.COOKIE_SECURE === 'true', maxAge: 12 * 3600 * 1000 });
+    res.json({ user, token });
+  }));
+  app.post('/api/auth/logout', (_req, res) => { res.clearCookie(auth.COOKIE); res.json({ ok: true }); });
+  // Public settings for the sign-in page. SUPPORT_URL is set only when a real support contact exists (mailto:, tel: or https:).
+  app.get('/api/public/config', (req, res) => {
+    const url = process.env.SUPPORT_URL || '';
+    res.json({ supportUrl: /^(mailto:|tel:|https:\/\/)/i.test(url) ? url : null });
+  });
+  app.post('/api/auth/password', auth.requireRole(), wrap(async (req, res) => {
+    await auth.changePassword(req.user.id, req.body?.currentPassword, req.body?.newPassword);
+    await audit(req.user.username, 'PASSWORD_CHANGED', 'app_user', req.user.id, null);
+    res.json({ ok: true });
+  }));
+  app.get('/api/auth/me', (req, res) => (req.user ? res.json(req.user) : res.status(401).json({ error: 'Not logged in' })));
+
+  app.use('/api/admin', require('./admin/routes'));
+  app.use('/api/g2p', require('./g2p/routes'));
+  app.use('/api/p2g', require('./p2g/routes'));
+  app.use('/api/citizen', require('./p2g/citizenRoutes'));
+
+  // CR-02: trace a business record to its Mojaloop transfer and back.
+  app.get('/api/trace', auth.requireRole(), wrap(async (req, res) => {
+    const q = String(req.query.q || '').trim();
+    if (!q) throw new HttpError(400, 'Enter a transfer ID, payment reference, or batch:row');
+    const out = { query: q };
+    const isUuid = /^[0-9a-f-]{36}$/i.test(q);
+    const m = /^(\d+):(\d+)$/.exec(q);
+    let rec, ob;
+    if (m) ({ rows: [rec] } = await db.query('SELECT * FROM batch_record WHERE batch_id=$1 AND row_no=$2 ORDER BY id LIMIT 1', [m[1], m[2]]));
+    else if (isUuid) {
+      ({ rows: [rec] } = await db.query('SELECT * FROM batch_record WHERE transfer_id=$1', [q]));
+      ({ rows: [ob] } = await db.query('SELECT * FROM payment_obligation WHERE transfer_id=$1 OR reserved_transfer_id=$1', [q]));
+    } else ({ rows: [ob] } = await db.query('SELECT * FROM payment_obligation WHERE reference=$1', [q.toUpperCase()]));
+    if (rec) {
+      const { rows: [b] } = await db.query('SELECT id, agency_id, programme, period, status FROM batch WHERE id=$1', [rec.batch_id]);
+      auth.assertAgency(req.user, b.agency_id);
+      out.g2p = { batch: b, record: rec };
+      out.transferId = rec.transfer_id;
+      if (rec.transfer_id) out.notifications = (await db.query('SELECT * FROM notification WHERE transfer_id=$1', [rec.transfer_id])).rows;
+    }
+    if (ob) {
+      auth.assertAgency(req.user, ob.agency_id);
+      out.p2g = { obligation: ob };
+      out.transferId = ob.transfer_id || ob.reserved_transfer_id;
+      if (out.transferId) {
+        out.p2g.split = (await db.query('SELECT * FROM split_record WHERE transfer_id=$1', [out.transferId])).rows[0] || null;
+        out.p2g.receipts = (await db.query('SELECT * FROM receipt WHERE transfer_id=$1', [out.transferId])).rows;
+      }
+    }
+    if (!rec && !ob) throw new HttpError(404, 'Nothing found for that ID or reference');
+    if (out.transferId) {
+      const windows = await ml.settlementWindows();
+      for (const w of windows.slice(0, 10)) {
+        const t = (await ml.hubTransfers({ windowId: w.id })).find(x => x.transferId === out.transferId);
+        if (t) { out.switch = t; break; }
+      }
+      out.switch ||= { state: 'NOT COMMITTED AT SWITCH (or outside recent windows)' };
+    }
+    res.json(out);
+  }));
+
+  app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
+
+  app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, _req, res, _next) => {
+    const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
+    if (status >= 500) console.error(err);
+    res.status(status).json({ error: status >= 500 ? 'Something went wrong. The error has been logged.' : err.message, code: err.code, details: err.details });
+  });
+  return app;
+}
+
+module.exports = { buildApp };
