@@ -270,8 +270,16 @@ test('P2G through Pivotal: lookup, pay, receipt and split; then every exception'
   const p1 = ok(await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-CUS', reference: 'LRA-C-0001', amount: '48.75', currency: 'USD' }));
   assert.ok(p1.receipt, 'citizen receipt issued');
   const { rows: [split] } = await db.query('SELECT * FROM split_record WHERE transfer_id=$1', [p1.transferId]);
-  assert.deepEqual([split.agency_share, split.partner_share, split.net_government, split.hub_fee, split.dfsp_fee, split.treasury_share],
-    ['4.88', '0.98', '42.89', '0.21', '0.50', '42.18']);
+  // Seeded customs rule: 100% to the treasury from the first install (mentors' correction)
+  assert.deepEqual([split.agency_share, split.partner_share, split.net_government, split.hub_fee, split.dfsp_fee, split.treasury_share, split.rule_version],
+    ['0.00', '0.00', '48.75', '0.00', '0.00', '48.75', 1]);
+  // Worked example 1 is a domestic example: Business registration fee, seeded with v1 (launch rule) and v2 (worked example 1)
+  const { rows: biz } = await db.query("SELECT r.version, r.parties FROM split_rule r JOIN service s ON s.id=r.service_id WHERE s.code='BIZ-REG' ORDER BY r.version");
+  assert.deepEqual(biz.map(r => [r.version, r.parties[0].value]), [[1, '8'], [2, '10']]);
+  const p3 = ok(await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-DOM', reference: 'LRA-D-0010', amount: '48.75', currency: 'USD' }));
+  const { rows: [s3] } = await db.query('SELECT * FROM split_record WHERE transfer_id=$1', [p3.transferId]);
+  assert.deepEqual([s3.agency_share, s3.partner_share, s3.net_government, s3.hub_fee, s3.dfsp_fee, s3.treasury_share, s3.rule_version],
+    ['4.88', '0.98', '42.89', '0.21', '0.50', '42.18', 2]);
 
   const p2 = ok(await c.post('/api/citizen/pay').send({ msisdn: '231555000001', alias: 'LRA-DOM', reference: 'LRA-D-0001', amount: '2500.00', currency: 'LRD' }));
   assert.ok(p2.receipt);
@@ -307,7 +315,7 @@ test('RS-04 official test set runs through the split engine line by line', async
   assert.match(d.csv, /Customs USD 120.00/);
   assert.match(d.csv, /Worked example 1/);
   const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int n FROM split_record');
-  assert.equal(n, 2, 'only the two real payments have split records: the test set stores nothing');
+  assert.equal(n, 3, 'only the three real payments have split records: the test set stores nothing');
 });
 
 test('the citizen sees the agency reason even when the hub only times out (unknown, paid, wrong amount, wrong type)', async () => {

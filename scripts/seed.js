@@ -73,14 +73,26 @@ async function seedDemo() {
     [lra.id, code, name, type, cur, mode, fixed])).rows[0].id;
   const customs = await svc('CUS-DUTY', 'Customs duty', 'CUSTOMS', 'USD', 'VARIABLE', null);
   const licence = await svc('DL-FEE', 'Driver’s licence fee', 'DOMESTIC', 'LRD', 'FIXED', '2500.00');
+  const bizreg = await svc('BIZ-REG', 'Business registration fee', 'DOMESTIC', 'USD', 'VARIABLE', null);
   const acct = { AGENCY: ['LRA-REVENUE-01', 'agency-dfsp'], PARTNER: ['PARTNER-TECH-01', 'bank-b'] };
-  const rule = async (serviceId, a, b, hub, dfsp) => db.query(
+  const rule = async (serviceId, a, b, hub, dfsp, version = 1, daysAgo = 1) => db.query(
     `INSERT INTO split_rule (service_id, version, effective_from, parties, hub_fee, dfsp_fee, treasury_account, treasury_dfsp, created_by)
-     VALUES ($1,1,now() - interval '1 day',$2,$3,$4,'TREASURY-CONSOLIDATED-01','bank-b','seed') ON CONFLICT DO NOTHING`,
+     VALUES ($1,$5,now() - make_interval(days => $6),$2,$3,$4,'TREASURY-CONSOLIDATED-01','bank-b','seed') ON CONFLICT DO NOTHING`,
     [serviceId, JSON.stringify([{ party: 'AGENCY', ...a, account: acct.AGENCY[0], dfsp: acct.AGENCY[1], priority: 1 },
-      { party: 'PARTNER', ...b, account: acct.PARTNER[0], dfsp: acct.PARTNER[1], priority: 2 }]), JSON.stringify(hub), JSON.stringify(dfsp)]);
-  // Worked example 1 and 2 from the brief (section 5.4)
-  await rule(customs, { type: 'PERCENT', value: '10' }, { type: 'PERCENT', value: '2' }, { type: 'PERCENT', value: '0.5' }, { type: 'FLAT', value: '0.50' });
+      { party: 'PARTNER', ...b, account: acct.PARTNER[0], dfsp: acct.PARTNER[1], priority: 2 }]), JSON.stringify(hub), JSON.stringify(dfsp), version, daysAgo]);
+  const zero = { type: 'PERCENT', value: '0' };
+  // Mentors' correction: the revenue split applies only to domestic payments. Customs goes 100% to the treasury
+  // (A, B, hub fee and DFSP commission 0, so N = G). It is an ordinary rule, so it stays configurable.
+  await rule(customs, zero, zero, zero, zero);
+  // Worked example 1 (brief section 5.4), now a domestic example: Business registration fee. It also shows rule
+  // versioning (RS-07): v1 is the launch rule, v2 (worked example 1) replaced it a day later and applies now.
+  // Only added to a service that has no rules yet, so running the seed again never adds versions.
+  const { rows: [{ n: bizRules }] } = await db.query('SELECT COUNT(*)::int n FROM split_rule WHERE service_id=$1', [bizreg]);
+  if (bizRules === 0) {
+    await rule(bizreg, { type: 'PERCENT', value: '8' }, { type: 'PERCENT', value: '2' }, { type: 'PERCENT', value: '0.5' }, { type: 'FLAT', value: '0.50' }, 1, 2);
+    await rule(bizreg, { type: 'PERCENT', value: '10' }, { type: 'PERCENT', value: '2' }, { type: 'PERCENT', value: '0.5' }, { type: 'FLAT', value: '0.50' }, 2, 1);
+  }
+  // Worked example 2 (brief section 5.4)
   await rule(licence, { type: 'PERCENT', value: '15' }, { type: 'FLAT', value: '100.00' }, { type: 'FLAT', value: '10.00' }, { type: 'PERCENT', value: '1' });
 
   const ob = (ref, serviceId, type, name, amt, cur) => db.query(
@@ -90,6 +102,7 @@ async function seedDemo() {
   await ob('LRA-C-0002', customs, 'CUSTOMS', 'Gbeh Imports', '120.00', 'USD');
   await ob('LRA-D-0001', licence, 'DOMESTIC', 'Emmanuel Johnson', '2500.00', 'LRD');
   await ob('LRA-D-0002', licence, 'DOMESTIC', 'Hawa Massaquoi', '2500.00', 'LRD');
+  await ob('LRA-D-0010', bizreg, 'DOMESTIC', 'Sinoe Business Services', '48.75', 'USD');
 }
 
 (async () => {
