@@ -19,6 +19,15 @@ It runs in three modes:
 
 **Stack:** Node.js 20+, Express, PostgreSQL 16, and vanilla JavaScript in the browser with no build step. Money is always handled as decimal: never as floating point (spec SP-02).
 
+## Team: Loop Masters
+
+| Name | Role |
+| --- | --- |
+| Diamond D. Sulonteh | Project Lead |
+| Herbert Topoh | Lead Developer and System Administrator |
+| Abba A. Mondyu | System Architect |
+| Morris L. Dorley Jr | System Administrator and Developer |
+
 ## Contents
 
 1. [Run it on your computer (Windows, step by step)](#run-it-on-your-computer-windows-step-by-step)
