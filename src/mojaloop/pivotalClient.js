@@ -19,6 +19,7 @@
 //   * Amounts are canonical strings with no trailing zeros (2500.00 is sent as 2500).
 //   * Transfer IDs are 26 character ULIDs. The database stores UUIDs, so each ULID is converted to the
 //     UUID with the same 128 bits and back again. The conversion is exact and reversible.
+const { pivotalLog } = require('./pivotalLog');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -121,7 +122,7 @@ async function call(method, uri, { fspId, body }) {
   const text = await res.text();
   let json; try { json = text ? JSON.parse(text) : {}; } catch { json = { message: text }; }
   // Pivotal's own answer is kept in the server log for support (error bodies carry no keys or passwords).
-  if (res.status >= 300) console.warn(`[pivotal] ${method} ${uri} as ${fspId}: HTTP ${res.status} ${text.slice(0, 800)}`);
+  if (res.status >= 300) pivotalLog(`${method} ${uri} as ${fspId}: HTTP ${res.status} ${text.slice(0, 800)}`);
   return { status: res.status, body: json };
 }
 
@@ -248,7 +249,7 @@ async function sendMoney({ fspId, from, to, amount, currency, note, subScenario,
     const why = b.lastError || b.errorInformation || (err.errorCode ? err : null);
     // No reason code from the switch: do not guess who refused it (it was not necessarily the payee).
     if (!why) {
-      console.warn(`[pivotal] transfer ${pivotalId} as ${fspId}: ABORTED with no reason code ${JSON.stringify({ currentState: b.currentState, lastError: b.lastError ?? null }).slice(0, 400)}`);
+      pivotalLog(`transfer ${pivotalId} as ${fspId}: ABORTED with no reason code ${JSON.stringify({ currentState: b.currentState, lastError: b.lastError ?? null }).slice(0, 400)}`);
       return result({ status: 'FAILED', errorCode: 'APP-HUB-ABORTED', errorDescription: 'APP-HUB-ABORTED: the switch stopped the transfer without a reason code',
         switchAnswer: switchAnswer('transfer state', { status: 200, body: b }) });
     }

@@ -205,6 +205,45 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 - Exception checks on the live hub, each refused before any transfer, with no new transfer in the hub and the reference left unpaid: unknown reference LRA-C-9999 (P2G-E1), already paid LRA-D-EB0624 (P2G-E2), wrong amount 2,499.00 on LRA-D-0002 (P2G-E3), and a domestic reference under Customs (P2G-04). Screens: Live P2G Exception Unknown Reference.png, Already Paid, Wrong Amount, Wrong Type.
 - Hub positions after the live runs: team5 LRD +2,497.00 and USD +48.75, wallet5 the exact opposite (Live P2G Hub Positions After.png). The GoPay collections dashboard balances (Live P2G Dashboard.png).
 
+**Live totals on the hackathon hub (6 December 2026, 16:24 UTC)**
+
+| Use case | Committed at the hub | Recorded by GoPay |
+| --- | --- | --- |
+| G2P | 5 payments, LRD 5.00 (first payment, batch of 3, G2P-E1 row 1) | All 5, reconciled |
+| P2G | 5 payments: LRD 2,501.00 (2) and USD 107.50 (3) | 4 (LRD 2,501.00 and USD 97.50). 1 (payment B, USD 10.00) flagged by our reconciliation: committed at the hub, credit not received from the connector |
+
+**The hub error of 5 December was resolved on the hub side**
+- From about 22:00 UTC on 5 December, Pivotal refused citizen payments to team5 with HTTP 500, code 5000, inner code 3000 "Something went wrong", before our connector was asked for the fee (see the exception table below). Our requests did not change.
+- By 11:08 UTC on 6 December the hub accepted them again: a mentor's payment went through (below). Nothing was changed in our app or in the hub or portal settings.
+
+**A wallet outside our app paid a GoPay reference through the hub (6 December 2026)**
+
+| Use case | What was paid | Pivotal transfer ID | Evidence |
+| --- | --- | --- | --- |
+| P2G | Business registration fee USD 48.75, LRA-D-2203E2, paid by a mentor from wallet5 MSISDN 999267688 with the mentor's own tool, not Sapo Wallet. Committed at the hub at 11:08:54 UTC | `01M95GMVDDSHD45C23CTK4D556` | Live P2G Mentor Payment.png (reference, split, receipts) |
+
+- The hub sent payee team5 ACCOUNT_ID `LRADOMLRAD2203E2` to our agency connector (all calls from the hub's connector, seen in ngrok): find_user_quote 11:08:29 UTC (200), calculate_fee 11:08:41 UTC (200, fee 0), which **reserved the bill** (audit QUOTE_RESERVED), then credit_amount 11:08:57 UTC (200) with mojaloopTransferId `01M95GMVDDSHD45C23CTK4D556`, which recorded the payment (audit PAID_AND_SPLIT). Nothing in GoPay or Sapo Wallet started this payment.
+- Before that, at 10:58:40 UTC, the mentor's tool tried amount 1.00 on the same reference: our calculate_fee refused it with HTTP 400, code 5101, APP-AMOUNT-MISMATCH "Amount must be 48.75 USD". Nothing was paid. This is the P2G-06 amount check working live for a wallet outside our app.
+- Reference LRA-D-2203E2 is PAID. Receipts RC-20261206-0EEA79 (citizen) and RA-20261206-B893EB (agency).
+- Split under BIZ-REG rule version 1 (worked example 1, domestic), to the cent: G 48.75, A 4.88, B 0.98, C 42.89, hub fee 0.21, DFSP fee 0.50, N 42.18.
+- Payer DFSP shows **Via Mojaloop hub**. That is correct: our app did not start the payment, and the Pivotal connector does not send the payer DFSP (RS-09). The payment came from wallet5.
+- This is the evidence that a wallet outside our app can find and pay a GoPay reference through the hub (P2G-01, CR-01).
+
+**Payment B: customs USD 10.00 under rule version 2, committed at the hub but not credited (6 December 2026)**
+
+| Use case | What was paid | Pivotal transfer ID | Evidence |
+| --- | --- | --- | --- |
+| P2G | Customs duty USD 10.00, LRA-C-125158 (Live Customs Importer), from Sapo Wallet as wallet5 89898989. Confirm and pay clicked once at 16:06:37 UTC, no retry | `01M961PYD83STDT9HY5Q6YQ2B4` | Live P2G Customs Treasury Only.png, Live Reconciliation Flags Missing Credit.png |
+
+- The public find_user_quote through ngrok answered 200 before the payment.
+- The hub called our connector: find_user_quote 16:06:41 UTC (200) and calculate_fee 16:06:46 UTC (200, fee 0), which reserved the bill. **credit_amount never arrived.**
+- Pivotal's transferStatus (read only): `currentState COMPLETED`, amount 10, USD, `possibleDispute: true`, initiated 16:06:38.760Z, no error. So the hub moved USD 10.00 from wallet5 to team5, but its connector did not tell our agency backend.
+- In GoPay the 5 minute hold lapsed and LRA-C-125158 is UNPAID again, with no split and no receipt. **Do not pay it again and do not cancel it.**
+- Our reconciliation (RS-B3) flags it: USD total G 97.50, committed at the switch 107.50, difference −10.00, and LRA-C-125158 "Committed at the switch but not recorded by the collection service" (Live Reconciliation Flags Missing Credit.png). LRD matches.
+- Customs rule version 2 (Treasury only, 100%) is in force from 22:14:00 UTC on 5 December, so when the credit arrives the split will be N 10.00 and all else 0.
+- We asked the mentors to resend credit_amount for `01M961PYD83STDT9HY5Q6YQ2B4`. Our backend then records the payment, its split and receipts, and the reconciliation matches again.
+- The 417 "Payer rejected party confirmation" at 16:06:36 UTC in `logs/pivotal.log` is our own lookup (Find my bill) declining the party on purpose after reading the bill. No money moves at that step.
+
 **Mentors' correction: customs goes 100% to the treasury (5 December 2026, evening)**
 - The revenue split applies only to domestic payments. A customs payment goes 100% to the government treasury: A 0, B 0, hub fee 0, DFSP fee 0, so N = G.
 - Rules stay configurable. Customs got rule version 2, **Treasury only (100%)**, effective 22:14:00 UTC on the live app (and on the practice app). Version 1 stays in the history and still explains LRA-C-0001 (RS-07: a new version applies only to payments committed after it). Screens: Rule Versions Customs.png, P2G Customs Rule Treasury Only.png, P2G Services After Customs Correction.png.
@@ -222,7 +261,7 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 | G2P-E3 | Not run. Waiting on the mentors | |
 | P2G-E4 at the wallet | A citizen with too little money (practice app) is refused in the wallet before any transfer (APP-INSUFFICIENT-BALANCE) | P2G Exception Insufficient Funds Wallet.png |
 | P2G-E4 on the live hub | LRD 5,000,000.00 attempt at 22:19 UTC refused by Pivotal (code 5000, before the agency was asked for the fee); a USD 48.75 attempt at 22:23 UTC was refused the same way, so the cap is not proven as the reason. No transfer was recorded in the hub ledger (checked in the Operation Portal transfer list). The reference was then cancelled | Live P2G Exception Insufficient Funds.png |
-| Live P2G after the correction | BIZ-REG USD 48.75 (LRA-D-2203E2) tried once more at 23:09:20 UTC: Pivotal answered HTTP 500, code 5000, with an inner code 3000 "Something went wrong" (Pivotal transfer 01M947G532H4WBWP9SZX9FYKQ0). The hub found the bill but never asked our connector for the fee. Nothing paid, reference unpaid. The customs USD 10.00 payment (LRA-C-125158) was not tried. Reported to the mentors | Live P2G Retry A Result.png |
+| Live P2G after the correction | BIZ-REG USD 48.75 (LRA-D-2203E2) tried once more at 23:09:20 UTC: Pivotal answered HTTP 500, code 5000, with an inner code 3000 "Something went wrong" (Pivotal transfer 01M947G532H4WBWP9SZX9FYKQ0). The hub found the bill but never asked our connector for the fee. Nothing paid, reference unpaid at the time (a mentor paid it the next morning from their own tool, see above, after the hub side was fixed). The customs USD 10.00 payment (LRA-C-125158) was not tried. Reported to the mentors | Live P2G Retry A Result.png |
 
 - When Pivotal stops a transfer and gives no reason code, the wallet now says "The payment network did not accept this payment (for example, a limit was reached). You have not been charged. Your reference is still unpaid." with support code APP-HUB-ABORTED, without blaming the receiving bank or wallet. Practice wallet Kebeh Tarr (231555000004) shows it (P2G Exception Hub Stopped Practice.png).
 - Every failed citizen payment is now written to the audit log (CITIZEN_PAYMENT_FAILED) with Pivotal's full answer: which call, the HTTP status, the body, and the Pivotal transfer ID. The payer number is masked.
@@ -257,7 +296,8 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 - An unpaid reference can be cancelled (with a reason) in the portal. A cancelled reference is refused at lookup and at payment (APP-REF-CANCELLED).
 
 **Checked it**
-- 41 automated tests pass: the original 26 plus the Pivotal, test set, change password, payer DFSP, refusal reason, Uploaded status, QR notice with cancelled reference, customs treasury-only (unit and RS-07), hub stopped transfer (APP-HUB-ABORTED) and failed payment audit tests.
+- 42 automated tests pass: the original 26 plus the Pivotal, test set, change password, payer DFSP, refusal reason, Uploaded status, QR notice with cancelled reference, customs treasury-only (unit and RS-07), hub stopped transfer (APP-HUB-ABORTED), failed payment audit and Pivotal log tests.
+- Every `[pivotal]` line (Pivotal's answer to a failed call, or a transfer stopped with no reason code) is also appended to `logs/pivotal.log` with a UTC time, so it survives closing the live window. Keys, tokens, signatures and the private backend token are removed first. `logs/` is not in git.
 - QR check at 390 px on the simulated switch: camera scan (fake camera showing the printed notice) and photo both fill in the reference; a QR that is not a GoPay notice is refused; nothing is paid until the citizen confirms.
 - The demo steps D-01 to D-09 all pass on the simulated switch.
 
@@ -265,10 +305,10 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 
 | Item | Waiting on |
 | --- | --- |
-| Agency alias registered in the hub's account lookup (P2G-01). Live payments are directed to the agency's DFSP instead | The trainers: confirm that directed lookup is acceptable |
-| Live citizen payments refused by Pivotal since the evening of 5 December (HTTP 500, code 5000, inner 3000 "Something went wrong", before our connector is asked for the fee). The 16:49 payments worked and our requests have not changed | The mentors: check the quote step for team5 (transfer 01M947G532H4WBWP9SZX9FYKQ0) |
+| Agency alias registered in the hub's account lookup (P2G-01). Live payments are directed to the agency's DFSP instead. A mentor's own wallet tool paid LRA-D-2203E2 this way on 6 December | The trainers: confirm that directed lookup is acceptable |
+| Payment B (LRA-C-125158, customs USD 10.00): committed at the hub (`01M961PYD83STDT9HY5Q6YQ2B4`, possibleDispute true) but credit_amount not received, flagged by our reconciliation (USD −10.00). Do not pay or cancel the reference | The mentors: resend credit_amount for `01M961PYD83STDT9HY5Q6YQ2B4` |
+| Hub Operation Portal screenshots of `01M95GMVDDSHD45C23CTK4D556` and `01M961PYD83STDT9HY5Q6YQ2B4` | The team |
 | G2P-E3 on the live hub | The mentors |
-| Customs USD 10.00 under treasury-only rule version 2 on the live hub (LRA-C-125158, unpaid) | The fix above |
 | Refusal reasons for wallets at other DFSPs. Only our own Sapo Wallet can show the agency's reason; the hub passes on a timeout | A hub change, outside our app |
 | Settlement report from the hub | Access to the hub reporting API, if teams get it |
 | Slides, problem statement, adoption plan, backup video, rehearsal | The team |

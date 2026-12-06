@@ -14,13 +14,20 @@
     },
     {
       "currency": "USD",
-      "totalG": "48.75",
-      "hubCommitted": "48.75",
-      "differenceVsHub": "0.00",
-      "distributionsPlusFees": "48.75",
+      "totalG": "97.50",
+      "hubCommitted": "107.50",
+      "differenceVsHub": "-10.00",
+      "distributionsPlusFees": "97.50",
       "differenceVsG": "0.00"
     }
   ],
-  "differences": [],
-  "matched": true
+  "differences": [
+    {
+      "transferId": "01a24c1b-79a8-1e74-dd26-3e2dcdeb8964",
+      "reference": "LRA-C-125158",
+      "issue": "Committed at the switch but not recorded by the collection service",
+      "hubAmount": "10.00"
+    }
+  ],
+  "matched": false
 }

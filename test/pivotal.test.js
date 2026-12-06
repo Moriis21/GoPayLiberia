@@ -23,6 +23,7 @@ const { Pool } = require('pg');
 const ROOT = path.join(__dirname, '..');
 const DFSPS = ['gov-payer-dfsp', 'citizen-dfsp', 'agency-dfsp'];
 const keyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pivotal-keys-'));
+const pivotalLogFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pivotal-log-')), 'pivotal.log');
 const pub = {};
 for (const f of DFSPS) {
   const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -151,6 +152,7 @@ test.before(async () => {
     PIVOTAL_POLL_INTERVAL_MS: '10', PIVOTAL_TIMEOUT_MS: '3000', PIVOTAL_FUNDS_USD: '5000', PIVOTAL_FUNDS_LRD: '1000000',
     CITIZEN_DFSP_ID: 'citizen-dfsp', CITIZEN_DEMO_MSISDNS: '231555000001,231555000002',
     HUB_CENTRAL_LEDGER_ADMIN_URL: '', HUB_REPORTING_URL: '', HUB_CENTRAL_SETTLEMENT_URL: '',
+    PIVOTAL_LOG_FILE: pivotalLogFile,
   });
   const p = new Pool({ connectionString: DB });
   await p.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
@@ -421,4 +423,20 @@ test('CR-03 a failed citizen payment keeps the switch answer in the audit log (c
   assert.equal(ab.details.errorCode, 'APP-HUB-ABORTED');
   assert.equal(ab.details.switchAnswer.body.currentState, 'ABORTED');
   assert.doesNotMatch(JSON.stringify(rows[0].details), /BEGIN|PRIVATE|signature/i);
+});
+
+test('every [pivotal] line is appended to the pivotal log, with no keys, tokens or signatures', () => {
+  const log = fs.readFileSync(pivotalLogFile, 'utf8').trim().split(/\r?\n/);
+  assert.ok(log.length >= 2, 'the failed and the stopped payments above were logged');
+  for (const line of log) assert.match(line, /^\d{4}-\d{2}-\d{2}T[\d:.]+Z \[pivotal\] /);
+  assert.ok(log.some(l => /PUT \/secured\/sendmoney\/\w+ as citizen-dfsp: HTTP 500 .*insufficient liquidity/.test(l)));
+  assert.ok(log.some(l => /ABORTED with no reason code/.test(l)));
+  assert.doesNotMatch(log.join(' '), /BEGIN|PRIVATE|eyJ|Bearer [^\[]/);
+  const { redact } = require('../src/mojaloop/pivotalLog');
+  const jwtLike = ['eyJhbGciOiJSUzI1NiJ9', 'eyJhIjoxfQ', 'c2lnbmF0dXJl'].join('.');
+  const dirty = `{"authorization":"${jwtLike}","signature":"abc","message":"ok"} token=xyz Bearer abc.def /pivotal-backend/team5/s3cr3t/find_user_quote`;
+  const clean = redact(dirty);
+  for (const bad of [jwtLike, '"abc"', 'xyz', 'abc.def', 's3cr3t']) assert.ok(!clean.includes(bad), `${bad} removed: ${clean}`);
+  assert.match(clean, /"message":"ok"/);
+  assert.match(clean, /\/pivotal-backend\/team5\/\[token removed\]\/find_user_quote/);
 });
