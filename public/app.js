@@ -1,4 +1,5 @@
-/* global h, put, api, st, msg, tile, field, fmtDate, money, amt, table, toast, guard, download */
+/* global h, put, api, st, msg, tile, field, fmtDate, money, amt, table, toast, guard, download, bell, messagesFor, reportProblem, viewIssues, viewIssue,
+   viewNotificationLog, viewNotifySettings, openIssuesCard */
 const S = { user: null, mode: 'mock', agencies: [], p2gAgency: null, timer: null, navGroups: {}, navCollapsed: readPref('gopay.navCollapsed') === '1' };
 function readPref(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function writePref(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } }
@@ -10,14 +11,16 @@ const NAV = {
     { group: 'Disbursements', ic: 'wallet', items: [['#/batches', 'Payment batches', 'batches'], ['#/settlement', 'Settlement summary', 'settlement']] },
     { group: 'Collections', ic: 'landmark', items: [['#/p2g/dashboard', 'Dashboard', 'dashboard'], ['#/p2g/setup', 'Services and split rules', 'rules'],
       ['#/p2g/references', 'Payment references', 'references'], ['#/p2g/reports', 'Reports', 'reports']] },
-    ['#/hub', 'Switch and liquidity', 'switch'], ['#/trace', 'Trace a payment', 'trace']],
+    ['#/hub', 'Switch and liquidity', 'switch'], ['#/trace', 'Trace a payment', 'trace'],
+    { group: 'Support', ic: 'lifeBuoy', items: [['#/issues', 'Issues', 'lifeBuoy'], ['#/notifications', 'Notification log', 'bell'],
+      ['#/notify-settings', 'Notification settings', 'settings']] }],
   MAKER: [['#/new-batch', 'New payment batch', 'newBatch'], ['#/batches', 'Batches', 'batches'], ['#/settlement', 'Settlement summary', 'settlement'],
-    ['#/trace', 'Trace a payment', 'trace']],
+    ['#/trace', 'Trace a payment', 'trace'], ['#/issues', 'Issues', 'lifeBuoy']],
   CHECKER: [['#/approvals', 'Waiting for approval', 'approvals'], ['#/batches', 'Batches', 'batches'], ['#/settlement', 'Settlement summary', 'settlement'],
-    ['#/trace', 'Trace a payment', 'trace']],
+    ['#/trace', 'Trace a payment', 'trace'], ['#/issues', 'Issues', 'lifeBuoy']],
   REVENUE_ADMIN: [['#/p2g/dashboard', 'Dashboard', 'dashboard'], ['#/p2g/setup', 'Services and split rules', 'rules'],
     ['#/p2g/references', 'Payment references', 'references'], ['#/p2g/reports', 'Reports', 'reports'], ['#/p2g/distribution', 'Distribution', 'distribution'],
-    ['#/trace', 'Trace a payment', 'trace']],
+    ['#/trace', 'Trace a payment', 'trace'], ['#/issues', 'Issues', 'lifeBuoy'], ['#/notify-settings', 'Notification settings', 'settings']],
 };
 const navLinks = role => NAV[role].flatMap(e => (Array.isArray(e) ? [e] : e.items));
 const homeHash = () => navLinks(S.user.role)[0][0];
@@ -178,7 +181,8 @@ async function logout() {
 function shell(content) {
   const [label, cls, tip] = MODE_BADGE[S.mode] || MODE_BADGE.mock;
   const here = location.hash;
-  const isActive = href => here === href || here.startsWith(href + '/') || (href === '#/batches' && /^#\/batch\//.test(here));
+  const isActive = href => here === href || here.startsWith(href + '/') || (href === '#/batches' && /^#\/batch\//.test(here))
+    || (href === '#/issues' && /^#\/issue\//.test(here)) || (href === '#/p2g/references' && /^#\/p2g\/reference\//.test(here));
   const link = ([href, text, ic], child) => h('a', { href, class: `nav-item${child ? ' nav-child' : ''}${isActive(href) ? ' active' : ''}`,
     'aria-current': isActive(href) ? 'page' : null, title: text },
   child ? null : lucide(ic), h('span', { class: 'nav-text' }, text));
@@ -221,6 +225,7 @@ function shell(content) {
       h('a', { class: 'top-brand', href: '#/', 'aria-label': 'GoPay Liberia home' }, h('img', { src: '/logo.png', alt: 'GoPay Liberia' })),
       h('span', { class: 'top-org' }, S.user.agencyName || 'Portal administration'),
       h('span', { class: `env ${cls}`, title: tip }, h('i', {}), label),
+      bell(),
       profileMenu()),
     h('div', { class: 'layout' }, nav, scrim, h('main', { id: 'main' }, content)));
 }
@@ -241,6 +246,8 @@ function route() {
     [/^\/new-batch(?:\/(\d+))?$/, m => viewNewBatch(m)], [/^\/batch\/(\d+)$/, m => viewBatch(m)], [/^\/settlement$/, viewSettlement],
     [/^\/hub$/, viewHub], [/^\/trace$/, viewTrace], [/^\/p2g\/dashboard$/, viewP2gDashboard], [/^\/p2g\/setup$/, viewP2gSetup],
     [/^\/p2g\/references$/, viewP2gReferences], [/^\/p2g\/reports$/, viewP2gReports], [/^\/p2g\/distribution$/, viewP2gDistribution],
+    [/^\/p2g\/reference\/([A-Za-z0-9-]+)$/, m => openReference(m[1])], [/^\/issues$/, viewIssues], [/^\/issue\/(\d+)$/, m => viewIssue(m)],
+    [/^\/notifications$/, viewNotificationLog], [/^\/notify-settings$/, viewNotifySettings],
   ];
   for (const [re, fn] of views) {
     const m = re.exec(hash);
@@ -369,15 +376,17 @@ async function viewUsers() {
   const add = () => {
     const f = { username: h('input', { required: true, autocapitalize: 'none' }), fullName: h('input', { required: true }),
       password: h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 10 }),
+      email: h('input', { type: 'email', autocomplete: 'off', placeholder: 'Optional: for email copies of tasks' }),
       role: h('select', {}, ['MAKER', 'CHECKER', 'REVENUE_ADMIN', 'ADMIN'].map(r => h('option', { value: r }, ROLE_NAMES[r]))),
       agencyId: h('select', {}, S.agencies.map(a => h('option', { value: a.id }, `${a.code} · ${a.name}`))) };
     openDrawer({ title: 'Add user', submitText: 'Create user',
       sections: [
-        fsec('Account', fld('Username', f.username, 'e.g. moh.maker'), fld('Full name', f.fullName), fld('Password', f.password, 'At least 10 characters')),
+        fsec('Account', fld('Username', f.username, 'e.g. moh.maker'), fld('Full name', f.fullName), fld('Password', f.password, 'At least 10 characters'),
+          fld('Email', f.email)),
         fsec('Access', fgrid(fld('Role', f.role), fld('Agency', f.agencyId)))],
       onSubmit: async () => {
         await api('POST', '/api/admin/users', { username: f.username.value.trim(), fullName: f.fullName.value, password: f.password.value,
-          role: f.role.value, agencyId: Number(f.agencyId.value) });
+          role: f.role.value, agencyId: Number(f.agencyId.value), email: f.email.value.trim() || undefined });
         toast('ok', `User ${f.username.value.trim()} created`); viewUsers();
       } });
   };
@@ -391,7 +400,14 @@ async function viewUsers() {
       { label: 'User', render: r => h('div', { class: 'who' }, h('span', { class: 'av' }, initials(r.full_name)), stack(r.full_name, r.username)) },
       { label: 'Role', render: r => h('span', { class: `role-tag role-${r.role}` }, ROLE_NAMES[r.role] || r.role) },
       { label: 'Agency', render: r => (r.agency_code ? h('span', { class: 'code-tag' }, r.agency_code) : h('span', { class: 'muted' }, 'All agencies')) },
-      { label: 'Created', render: r => fmtDate(r.created_at) }] }));
+      { label: 'Email', render: r => (r.email ? r.email : h('span', { class: 'muted' }, 'None')) },
+      { label: 'Created', render: r => fmtDate(r.created_at) }],
+    onClick: u => {
+      const email = h('input', { type: 'email', value: u.email || '', placeholder: 'name@agency.gov.lr' });
+      openDrawer({ title: `Email for ${u.username}`, submitText: 'Save email',
+        sections: [fsec('Email copies', h('p', { class: 'small muted' }, 'With an email, this user also gets email copies of their in-app tasks, such as batches waiting for approval. Leave empty to stop.'), fld('Email', email))],
+        onSubmit: async () => { await api('PUT', `/api/admin/users/${u.id}/email`, { email: email.value.trim() }); toast('ok', `Email for ${u.username} saved`); viewUsers(); } });
+    } }));
 }
 
 
@@ -487,7 +503,7 @@ async function viewBatch(m) {
     const funds = ['PENDING_APPROVAL', 'APPROVED', 'HELD_INSUFFICIENT_FUNDS', 'SCHEDULED'].includes(b.status)
       ? await api('GET', `/api/g2p/batches/${id}/funds`).catch(() => null) : null;
 
-    const tabs = h('div', { class: 'tabs' }, [['records', `Records (${records.length})`], ['notifications', 'Notifications'], ['recon', 'Reconciliation'], ['audit', 'Audit trail']]
+    const tabs = h('div', { class: 'tabs' }, [['records', `Records (${records.length})`], ['notifications', 'Beneficiary SMS'], ['messages', 'Messages'], ['recon', 'Reconciliation'], ['audit', 'Audit trail']]
       .map(([k, l]) => h('button', { class: tab === k ? 'active' : '', onclick: () => { tab = k; load(); } }, l)));
     const tabBody = h('div');
     put(body, 
@@ -534,7 +550,12 @@ async function viewBatch(m) {
       { label: 'Identifier', render: r => `${r.id_type || ''} ${r.id_value || ''}` }, { label: 'Payee DFSP', render: r => r.resolved_dfsp_id || r.payee_dfsp_id },
       { label: 'Amount', render: r => r.amount ? `${amt(r.amount)} ${r.currency}` : (r.raw?.amount || ''), num: true }, { label: 'Status', render: r => st(r.status) },
       { label: 'Code', key: 'error_code' }, { label: 'Reason', render: r => r.status === 'REJECTED_AT_VALIDATION' ? (r.validation_errors || []).join('; ') : (r.error_reason || '') },
-      { label: 'Transfer ID', render: r => h('span', { class: 'mono' }, r.transfer_id || '') }], records));
+      { label: 'Transfer ID', render: r => h('span', { class: 'mono' }, r.transfer_id || '') },
+      ...(['MAKER', 'CHECKER'].includes(role) && records.some(x => x.status === 'FAILED') ? [{ label: '', render: r => (r.status === 'FAILED'
+        ? h('button', { class: 'btn-ic small-btn', title: 'Report a problem with this payment', onclick: e => { e.stopPropagation();
+          reportProblem({ itemType: 'batch_record', itemRef: `${id}:${r.row_no}`, label: `Batch #${id} row ${r.row_no}: ${r.beneficiary_name || ''}, ${r.error_reason || 'failed'}` }); } },
+        lucide('flag'), 'Report') : '') }] : [])], records));
+    if (tab === 'messages') put(tabBody, await messagesFor('batch', id));
     if (tab === 'notifications') {
       const n = await api('GET', `/api/g2p/batches/${id}/notifications`);
       put(tabBody, 
@@ -745,6 +766,7 @@ async function showReference(r) {
         close(); route();
       }, cancelOut) }, 'Cancel reference')), cancelOut) : null;
     const kv = pairs => h('dl', { class: 'kv' }, pairs.filter(Boolean).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
+    const remindOut = h('div'), msgsBox = h('div', {}, loading('Loading messages…'));
     put(panel,
       kv([['Taxpayer', o.taxpayer_name], ['Service', `${r.service_code} · ${r.service_name}`], ['Amount due', `${o.currency} ${fmtMoney(o.amount_due)}`],
         ['Status', st(o.status)], o.paid_at && ['Paid at', fmtDate(o.paid_at)], o.status === 'PAID' && ['Payer DFSP', !o.payer_dfsp_id || o.payer_dfsp_id === 'unknown' ? 'Via Mojaloop hub' : o.payer_dfsp_id],
@@ -762,7 +784,19 @@ async function showReference(r) {
           h('p', { class: 'small muted' }, 'The citizen scans it in their wallet (Pay government, Scan QR) to fill in the agency, payment type and reference.'),
           h('button', { onclick: () => window.open(`/api/p2g/obligations/${encodeURIComponent(r.reference)}/notice`, '_blank', 'noopener') }, 'Open payment notice'))) : null,
       cancelBox,
-      h('div', { class: 'actions' }, h('button', { onclick: () => { S.traceQuery = r.reference; close(); location.hash = '#/trace'; } }, lucide('trace'), 'Open full trace')));
+      o.citizen_msisdn || o.citizen_email || o.due_date ? h('p', { class: 'small muted' }, 'Citizen contact: ',
+        [o.citizen_msisdn && `phone ending ${String(o.citizen_msisdn).slice(-4)}`, o.citizen_email && 'email on file', o.due_date && `due ${String(o.due_date).slice(0, 10)}`].filter(Boolean).join(' · ')) : null,
+      remindOut,
+      h('div', { class: 'actions' },
+        o.status === 'UNPAID' && (o.citizen_msisdn || o.citizen_email) && S.user.role !== 'MAKER' ? h('button', { onclick: () => guard(async () => {
+          const x = await api('POST', `/api/notify/remind/${encodeURIComponent(r.reference)}`);
+          put(remindOut, msg('ok', `Reminder sent by ${x.sent.map(m => (m.channel === 'SMS' ? 'SMS' : 'email')).join(' and ')}.`));
+          put(msgsBox, await messagesFor('reference', r.reference, true));
+        }, remindOut) }, lucide('bell'), 'Send reminder') : null,
+        S.user.role === 'REVENUE_ADMIN' ? h('button', { onclick: () => { close(); reportProblem({ itemType: 'reference', itemRef: r.reference, label: `Payment reference ${r.reference}` }); } }, lucide('flag'), 'Report a problem') : null,
+        h('button', { onclick: () => { S.traceQuery = r.reference; close(); location.hash = '#/trace'; } }, lucide('trace'), 'Open full trace')),
+      h('h4', { class: 'msgs-h' }, 'Messages'), msgsBox);
+    put(msgsBox, await messagesFor('reference', r.reference, true));
   }, panel);
 }
 
@@ -795,6 +829,7 @@ async function viewP2gDashboard() {
   await guard(async () => {
     const d = await api('GET', `/api/p2g/dashboard?${aq({ from: S.dashRange.from, to: addDays(S.dashRange.to, 1) })}`);
     put(body,
+      await openIssuesCard(),
       d.flaggedForReview ? msg('warn', `${d.flaggedForReview} payment(s) are flagged for review: fees exceed the government net amount. They are not in the totals below.`) : null,
       d.collected.length ? d.collected.map(currencySection) : h('div', { class: 'card' }, emptyState('No payments collected in this period', 'Payments appear here as soon as citizens pay a reference.')),
       referencesSection(d.obligations));
@@ -916,18 +951,23 @@ async function viewP2gReferences() {
   const [services, list] = await Promise.all([api('GET', `/api/p2g/services?${aq()}`), api('GET', `/api/p2g/obligations?${aq()}`)]);
   const issue = () => {
     const f = { service: h('select', {}, services.map(s => h('option', { value: s.id }, `${s.code} · ${s.name}`))),
-      taxpayer: h('input', { required: true }), amount: h('input', { inputmode: 'decimal', placeholder: '0.00' }), reference: h('input', { placeholder: 'Generated if empty', style: 'text-transform:uppercase' }) };
+      taxpayer: h('input', { required: true }), amount: h('input', { inputmode: 'decimal', placeholder: '0.00' }), reference: h('input', { placeholder: 'Generated if empty', style: 'text-transform:uppercase' }),
+      phone: h('input', { inputmode: 'tel', placeholder: 'e.g. 0886123456' }), email: h('input', { type: 'email', placeholder: 'e.g. name@example.com' }),
+      due: h('input', { type: 'date' }) };
     const amountFld = fld('Amount due', f.amount);
     const feeNote = h('span', { class: 'fhint' });
     const sync = () => { const s = services.find(x => String(x.id) === f.service.value); const fixed = s?.fee_mode === 'FIXED';
       amountFld.hidden = fixed; feeNote.textContent = s ? (fixed ? `Fixed fee: ${s.currency} ${amt(s.fixed_amount)}` : `Variable amount in ${s.currency}`) : ''; };
     f.service.addEventListener('change', sync); sync();
     openDrawer({ title: 'Issue payment reference', submitText: 'Issue reference',
-      sections: [fsec('Service', fld('Service', f.service), feeNote), fsec('Taxpayer', fld('Taxpayer name', f.taxpayer), amountFld, fld('Reference', f.reference))],
+      sections: [fsec('Service', fld('Service', f.service), feeNote), fsec('Taxpayer', fld('Taxpayer name', f.taxpayer), amountFld, fld('Reference', f.reference)),
+        fsec('Notify the citizen (optional)', h('p', { class: 'small muted' }, 'With a phone or email, the citizen gets the bill now, reminders before the due date, and a confirmation when paid.'),
+          fgrid(fld('Citizen phone (MSISDN)', f.phone), fld('Citizen email', f.email)), fld('Due date', f.due))],
       onSubmit: async () => {
         const o = await api('POST', `/api/p2g/obligations?${aq()}`, { serviceId: Number(f.service.value), taxpayerName: f.taxpayer.value,
-          amountDue: f.amount.value, reference: f.reference.value.toUpperCase(), agencyId: S.p2gAgency });
-        toast('ok', `Reference ${o.reference} issued: ${o.currency} ${o.amount_due}`); viewP2gReferences();
+          amountDue: f.amount.value, reference: f.reference.value.toUpperCase(), agencyId: S.p2gAgency,
+          citizenMsisdn: f.phone.value.trim() || undefined, citizenEmail: f.email.value.trim() || undefined, dueDate: f.due.value || undefined });
+        toast('ok', `Reference ${o.reference} issued: ${o.currency} ${o.amount_due}${o.citizen_msisdn || o.citizen_email ? '. The citizen is being notified.' : ''}`); viewP2gReferences();
       } });
   };
   const cap = v => String(v || '').charAt(0) + String(v || '').slice(1).toLowerCase();
@@ -945,11 +985,18 @@ async function viewP2gReferences() {
         { label: 'Paid', render: r => (r.paid_at ? fmtDate(r.paid_at) : h('span', { class: 'muted' }, 'Not paid')) }] }));
 }
 
+// A notification link opens the references list with that reference's window on top.
+async function openReference(ref) {
+  await viewP2gReferences();
+  const r = (await api('GET', `/api/p2g/obligations?${aq()}`)).find(x => x.reference === ref.toUpperCase());
+  if (r) showReference(r); else toast('err', `Reference ${ref} not found`);
+}
+
 async function viewBatches(filter) {
   let list = await api('GET', '/api/g2p/batches');
   if (filter) list = list.filter(b => b.status === filter);
   const cap = v => String(v || '').replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase());
-  set(filterTable({ noun: 'batches', rows: list, placeholder: 'Search batches',
+  set(await openIssuesCard(), filterTable({ noun: 'batches', rows: list, placeholder: 'Search batches',
     actions: S.user.role === 'MAKER' ? actionBtn('New batch', 'plus', () => { location.hash = '#/new-batch'; }) : null,
     search: ['programme', 'period', 'created_by', 'agency_code', r => `#${r.id}`],
     filters: [filter ? null : { label: 'Status', all: 'All statuses', get: r => r.status, text: cap },

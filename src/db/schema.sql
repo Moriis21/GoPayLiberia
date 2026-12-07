@@ -286,3 +286,82 @@ ALTER TABLE payment_obligation ADD COLUMN IF NOT EXISTS cancelled_by TEXT;
 ALTER TABLE payment_obligation ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
 ALTER TABLE payment_obligation DROP CONSTRAINT IF EXISTS payment_obligation_status_check;
 ALTER TABLE payment_obligation ADD CONSTRAINT payment_obligation_status_check CHECK (status IN ('UNPAID','RESERVED','PAID','CANCELLED'));
+
+-- ---------- Notifications and support (additive: nothing above is changed) ----------
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE payment_obligation ADD COLUMN IF NOT EXISTS citizen_msisdn TEXT;
+ALTER TABLE payment_obligation ADD COLUMN IF NOT EXISTS citizen_email TEXT;
+ALTER TABLE payment_obligation ADD COLUMN IF NOT EXISTS due_date DATE;
+
+-- Per agency: channels on or off, reminder timing, contact details shown to citizens, sender name.
+CREATE TABLE IF NOT EXISTS agency_settings (
+  agency_id     INT PRIMARY KEY REFERENCES agency(id),
+  sms_on        BOOLEAN NOT NULL DEFAULT true,
+  email_on      BOOLEAN NOT NULL DEFAULT true,
+  reminder_days INT NOT NULL DEFAULT 2 CHECK (reminder_days BETWEEN 0 AND 60),
+  support_phone TEXT,
+  support_email TEXT,
+  sender_name   TEXT,
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_by    TEXT
+);
+
+-- Every SMS, email and in-app message sent by the notification service (G2P-13 beneficiary SMS stay in "notification").
+CREATE TABLE IF NOT EXISTS message (
+  id          BIGSERIAL PRIMARY KEY,
+  channel     TEXT NOT NULL CHECK (channel IN ('SMS','EMAIL','IN_APP')),
+  type        TEXT NOT NULL,
+  agency_id   INT,
+  user_id     INT,                               -- in-app recipient
+  recipient   TEXT NOT NULL,                     -- phone, email or username
+  subject     TEXT,
+  body        TEXT NOT NULL,
+  item_type   TEXT,                              -- reference | batch | ticket
+  item_id     TEXT,
+  link        TEXT,
+  status      TEXT NOT NULL,                     -- SIMULATED | OUTBOX | SENT | FAILED | DELIVERED (in-app)
+  error       TEXT,
+  attachment  TEXT,
+  read_at     TIMESTAMPTZ,
+  dedupe_key  TEXT UNIQUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS message_item_idx ON message(item_type, item_id);
+CREATE INDEX IF NOT EXISTS message_user_idx ON message(user_id, read_at);
+
+-- The notification service reacts to events in the audit trail after this point (set once, at the end of the trail
+-- when the feature is installed, so past events are never sent). Each event it has handled is listed in notify_seen.
+CREATE TABLE IF NOT EXISTS notify_cursor (
+  id            INT PRIMARY KEY CHECK (id = 1),
+  last_audit_id BIGINT NOT NULL
+);
+INSERT INTO notify_cursor (id, last_audit_id) SELECT 1, COALESCE(MAX(id), 0) FROM audit_log ON CONFLICT (id) DO NOTHING;
+CREATE TABLE IF NOT EXISTS notify_seen (
+  audit_id BIGINT PRIMARY KEY,
+  seen_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Report a problem: one ticket per issue, with a message thread.
+CREATE TABLE IF NOT EXISTS ticket (
+  id            SERIAL PRIMARY KEY,
+  agency_id     INT NOT NULL REFERENCES agency(id),
+  subject       TEXT NOT NULL,
+  item_type     TEXT,                            -- batch_record | reference | transfer
+  item_ref      TEXT,
+  transfer_id   TEXT,
+  status        TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','IN_PROGRESS','RESOLVED')),
+  opened_side   TEXT NOT NULL CHECK (opened_side IN ('AGENCY','CITIZEN','ADMIN')),
+  opened_by     TEXT NOT NULL,
+  contact_phone TEXT,
+  contact_email TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS ticket_message (
+  id         SERIAL PRIMARY KEY,
+  ticket_id  INT NOT NULL REFERENCES ticket(id),
+  author     TEXT NOT NULL,
+  role       TEXT NOT NULL,
+  body       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

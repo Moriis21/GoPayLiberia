@@ -10,7 +10,7 @@ Every ID in the Track 1 brief, with its status and a link to the evidence.
 
 **One transfer per P2G payment:** "Find my bill" starts the citizen's transfer and "Confirm and pay" completes the same one; Cancel or 180 s without confirming declines it. Cancel and expiry were both tested live on 7 December (LRA-D-4865C2 declined, LRA-D-B5CB18 paid with one fresh transfer `01M98QH08XNGA8KZYNEACGZEVK`). The declined-lookup "errors" on the wallet5 Pivotal dashboard before 15:17 UTC on 7 December came from the old lookup method (a lookup transfer declined on purpose, then a second transfer to pay), not from failed payments.
 
-Screenshots are in [evidence](evidence), reports in [Demo Reports](Demo%20Reports), all 43 automated tests in [Test Results.txt](Test%20Results.txt).
+Screenshots are in [evidence](evidence), reports in [Demo Reports](Demo%20Reports), all 54 automated tests in [Test Results.txt](Test%20Results.txt); the 5,000-record load test has its own [result](load-test-result.txt).
 
 ## UC-1: G2P bulk disbursement
 
@@ -83,3 +83,15 @@ Screenshots are in [evidence](evidence), reports in [Demo Reports](Demo%20Report
 | CR-05 | Only fictional data | Done | Code | [scripts/seed.js](../scripts/seed.js) |
 | CR-06 | Architecture and one sequence per use case, every API call | Done | Docs | [Architecture](diagrams/Architecture.png) · [UC-1 sequence](diagrams/UC-1%20G2P%20Sequence.png) · [UC-2 sequence](diagrams/UC-2%20P2G%20Sequence.png) · [sources](diagrams.md) |
 | CR-07 | Laptop browser; citizen screens on mobile | Done | Live | [P2G-04 Citizen Confirms Bill Mobile](evidence/P2G-04%20Citizen%20Confirms%20Bill%20Mobile.png) · [RS-10 Collections Dashboard Live](evidence/RS-10%20Collections%20Dashboard%20Live.png) |
+
+## Extras beyond the brief
+
+Not required by Track 1. Built on events GoPay already records; the payment path is unchanged. Shown on the practice app (mock hub).
+
+| Extra | What it does | Evidence |
+| --- | --- | --- |
+| Notifications on events that already happen | Bill issued (SMS, and email with the QR notice); reminders by button, X days before and on the due date, never for paid or cancelled; payment received to the citizen and the agency. Recipients masked, SMS under 160 characters | [Bill Notification SMS and Email](evidence/Bill%20Notification%20SMS%20and%20Email.png) · [Payment Received Notification](evidence/Payment%20Received%20Notification.png) · [test "bill issued"](../test/notify.test.js#L53) · [test "payment received"](../test/notify.test.js#L80) · [test "reminders"](../test/notify.test.js#L101) |
+| Staff tasks and outcomes | Batch submitted goes to the checkers; approved, rejected with reason, held, completed, partly completed, failed and failed records ready to resubmit go to the maker, with a link. Bell with unread count; optional email copy | [Checker Task Notification](evidence/Checker%20Task%20Notification.png) · [Maker Batch Outcome Notification](evidence/Maker%20Batch%20Outcome%20Notification.png) · [test "batch submitted"](../test/notify.test.js#L126) · [test "batch outcome"](../test/notify.test.js#L145) |
+| Reconciliation alert | A payment committed at the switch but not credited raises an in-app alert to the revenue officer | [test "reconciliation flag"](../test/notify.test.js#L241) |
+| Issues | Tickets from a failed batch record, a reference or Sapo Wallet. Open, In progress, Resolved; message thread; every change audited; agency scope, admin sees all. Replies reach the other side, the citizen by SMS or email | [Issue Ticket Thread](evidence/Issue%20Ticket%20Thread.png) · [Citizen Report A Problem](evidence/Citizen%20Report%20A%20Problem.png) · [test "ticket created and replied"](../test/notify.test.js#L172) · [test "citizen reports a problem"](../test/notify.test.js#L202) |
+| Notification settings and log | Per agency: SMS and email on or off, reminder days, support phone and email, sender name. Admin log filterable by channel and type. Email goes to an outbox unless SMTP is configured | [Notification Settings](evidence/Notification%20Settings.png) · [test "settings"](../test/notify.test.js#L224) · [test "admin notification log"](../test/notify.test.js#L251) |

@@ -346,7 +346,8 @@ test('G2P-B4 API submission follows the same validation and approval flow', asyn
   assert.equal((await S.checker.post(`/api/g2p/batches/${r.id}/approve`)).status, 409); // must be submitted first
 });
 
-test('G2P-B3 5,000-record batch throughput', async () => {
+// SKIP_LOAD_TEST=true leaves out this long run (the latest result is kept in docs/load-test-result.txt).
+test('G2P-B3 5,000-record batch throughput', { skip: process.env.SKIP_LOAD_TEST === 'true' && 'SKIP_LOAD_TEST=true' }, async () => {
   const lines = ['row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description'];
   // Register 5,000 test wallets at the mock DFSPs.
   await db.query(`INSERT INTO mock_party (id_type,id_value,fsp_id,name)

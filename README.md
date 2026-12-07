@@ -32,6 +32,13 @@ Through Pivotal, 5 to 7 December 2026. Our DFSPs: `team5` (government: pays G2P,
 
 Every brief ID, its status and its evidence: **[requirements checklist](docs/requirements-checklist.md)** (54 Done, 3 Partly done, none Not done).
 
+### What makes GoPay different
+
+- **One transfer per citizen payment.** The bill lookup holds the citizen's own transfer and "Confirm and pay" completes it. No lookup transfer, no second debit.
+- **Splits you can prove.** Every committed payment is split to the cent by a versioned rule, stored insert-only, and reconciled with the switch. Our reconciliation caught a real gap on the live hub.
+- **Nobody is left wondering.** Citizens get the bill, reminders and the receipt by SMS or email. Checkers are told when a batch waits for them, and makers are told how it ended. Anyone can report a problem, including the citizen from the wallet, and gets the reply where they are.
+- **Built for agencies without IT teams.** Upload the payroll file you already have, approve with a second officer, and get reports a ministry accountant can read.
+
 ### Run it in 5 minutes
 
 The practice version uses the built-in mock hub, so it needs no Mojaloop environment. You only need [Docker Desktop](https://www.docker.com/products/docker-desktop).
@@ -104,8 +111,9 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 3. [Demo script in detail](#demo-script-in-detail)
 4. [Run it: more options](#run-it-more-options)
 5. [Connecting to the hackathon environment (pivotal mode)](#connecting-to-the-hackathon-environment-pivotal-mode)
-6. [Tests, scaling and project layout](#tests)
-7. [Known limits and open items](#known-limits-and-open-items)
+6. [Notifications and support](#notifications-and-support)
+7. [Tests, scaling and project layout](#tests)
+8. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -227,13 +235,34 @@ The hackathon hub is reached through Pivotal. `test/pivotal.test.js` runs both u
 
 **sdk mode** connects through Mojaloop SDK scheme adapters (`SDK_*` and `HUB_*` settings in `.env.example`). It is written against the SDK Outbound and Backend APIs but was not run against a live hub; for the hackathon, use pivotal mode.
 
+## Notifications and support
+
+An extra beyond the brief. GoPay sends messages on events it already records (the audit log), so the payment path does not change. Every message is idempotent, plain text, and SMS stays under 160 characters.
+
+| Event | Who hears | Channel |
+| --- | --- | --- |
+| Reference issued with a phone or email | Citizen: service, amount, due date, reference (email carries the QR notice) | SMS, email |
+| Reminder: button, X days before the due date (per agency, default 2) and on the due date | Citizen, never for paid or cancelled references | SMS, email |
+| Payment committed | Citizen (receipt number) and the revenue officers | SMS, email, in-app |
+| Committed at the switch but not credited (reconciliation) | Revenue officers | In-app |
+| Batch submitted | Checkers of the agency | In-app, email copy |
+| Approved, rejected (with reason), held, completed, partly completed, failed; failed records ready to resubmit | The maker, with a link | In-app, email copy |
+| Issue opened, replied to, status changed | The other side; the citizen by SMS or email | In-app, SMS, email |
+
+- **In the portal:** a bell with the unread count; a Messages list on every reference, batch and issue (recipients masked, for example ****8989 and m***@example.org); an admin notification log filterable by channel and type.
+- **Issues:** opened from a failed batch record, a reference, or "Report a problem" in Sapo Wallet (on the receipt and on error screens). Open, In progress, Resolved, with a message thread and every change audited. Agencies see their own issues; the admin sees all.
+- **Settings per agency:** SMS and email on or off, reminder days, support phone and email (shown to citizens), and the sender name.
+- **Delivery:** SMS is simulated and logged. Email goes to an outbox unless `SMTP_HOST` is set in `.env` (see `.env.example`). The beneficiary SMS of G2P-13 is unchanged.
+
+Screenshots: [bill](docs/evidence/Bill%20Notification%20SMS%20and%20Email.png), [payment received](docs/evidence/Payment%20Received%20Notification.png), [checker task](docs/evidence/Checker%20Task%20Notification.png), [maker outcome](docs/evidence/Maker%20Batch%20Outcome%20Notification.png), [issue thread](docs/evidence/Issue%20Ticket%20Thread.png), [citizen report](docs/evidence/Citizen%20Report%20A%20Problem.png), [settings](docs/evidence/Notification%20Settings.png).
+
 ## Tests
 
 ```bash
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. 43 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 54 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus 11 notification and issue tests. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 

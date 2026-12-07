@@ -234,3 +234,15 @@
   .sw-bill { border-color: #999 !important; }
 }
 .sw-print-title { display: none; font-size: 13px; color: #555; margin: 0 0 12px; text-align: center; }
+
+/* Report a problem */
+.sw-page .sw-report { width: 100%; margin-top: 10px; }
+.sw-error .btn.sw-report { background: transparent; border-color: transparent; color: #7A1A12; margin-top: 6px !important; }
+.sw-field textarea { width: 100%; padding: 14px 16px; border-radius: 14px; border: 1.5px solid #C9D5D0; background: #fff; font-size: 16px; resize: vertical; }
+.sw-field textarea:focus { outline: none; border-color: var(--sw); box-shadow: 0 0 0 4px rgba(14, 107, 79, .18); }
+.sw-form .sw-field { margin-bottom: 14px; }
+.sw-help { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--sw-tint); color: var(--sw-ink); font-size: 14px; }
+.sw-help .lc { width: 18px; height: 18px; color: var(--sw); flex: none; }
+.sw-done .big.mono { font-size: 28px; }
+.sw-help[hidden] { display: none; }
+.sw-field input[type="email"] { text-transform: none; font-family: inherit; font-size: 16px; letter-spacing: 0; }

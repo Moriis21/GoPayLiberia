@@ -67,12 +67,55 @@ function busy(btn, text) {
 }
 function unbusy(btn, iconName) { btn.disabled = false; put(btn, iconName ? lucide(iconName) : null, btn.dataset.label); }
 function statusBox(text) { return h('div', { class: 'sw-status', role: 'status' }, lucide('loader', 'spin'), text); }
-function errorBox(message, extra, onRetry) {
+function errorBox(message, extra, onRetry, report) {
   const box = h('div', { class: 'sw-error', role: 'alert' },
     h('div', { class: 'hd' }, lucide('alert'), h('span', {}, message)),
     (extra || []).filter(Boolean).map(t => h('p', {}, t)),
-    onRetry ? h('button', { class: 'btn', type: 'button', onclick: onRetry }, lucide('rotateCcw'), 'Try again') : null);
+    onRetry ? h('button', { class: 'btn', type: 'button', onclick: onRetry }, lucide('rotateCcw'), 'Try again') : null,
+    report ? h('button', { class: 'btn ghost sw-report', type: 'button', onclick: () => reportProblem({ ...report, problem: message }) }, lucide('flag'), 'Report a problem') : null);
   return box;
+}
+
+// ---------- Report a problem ----------
+// The citizen describes the problem; GoPay opens an issue for the agency with the reference and transfer ID attached.
+function reportProblem(ctx) {
+  const reference = typeof ctx.reference === 'function' ? ctx.reference() : ctx.reference;
+  const text = h('textarea', { id: 'rp-text', rows: 4, maxlength: 500, required: true, placeholder: 'For example: I was charged but did not get a receipt.' });
+  const phone = h('input', { id: 'rp-phone', inputmode: 'tel', autocomplete: 'tel', value: C.account ? C.account.msisdn : '' });
+  const email = h('input', { id: 'rp-email', type: 'email', autocomplete: 'email', placeholder: 'Optional' });
+  const out = h('div');
+  const send = h('button', { class: 'btn primary', type: 'submit' }, lucide('send'), 'Send to the agency');
+  const back = ctx.back || home;
+  const go = async e => {
+    e.preventDefault();
+    busy(send, 'Sending…');
+    try {
+      const t = await api('POST', '/api/citizen/issues', { alias: ctx.alias, reference, transferId: ctx.transferId, message: text.value.trim(),
+        phone: phone.value.trim(), email: email.value.trim() });
+      screen({ title: 'Report a problem', back: home, body: [
+        h('div', { class: 'sw-done' }, successIcon(), h('h1', {}, 'Problem reported'),
+          h('p', { class: 'to' }, 'Your issue number is'), h('div', { class: 'big mono' }, t.number)),
+        h('section', { class: 'sw-bill' }, h('dl', { class: 'sw-rows' },
+          h('div', {}, h('dt', {}, 'Sent to'), h('dd', {}, cleanName(t.agency))),
+          reference ? h('div', {}, h('dt', {}, 'Reference'), h('dd', { class: 'mono' }, reference)) : null,
+          h('div', {}, h('dt', {}, 'Reply by'), h('dd', {}, t.replyBy.length ? t.replyBy.join(' and ') : 'Not requested')),
+          t.supportPhone ? h('div', {}, h('dt', {}, 'Support phone'), h('dd', {}, t.supportPhone)) : null,
+          t.supportEmail ? h('div', {}, h('dt', {}, 'Support email'), h('dd', {}, t.supportEmail)) : null)),
+        h('p', { class: 'sw-hint' }, 'Keep the issue number. The agency will contact you when they reply or resolve it.'),
+        h('div', { class: 'sw-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: home }, 'Done'))] });
+    } catch (err) { unbusy(send, 'send'); put(out, errorBox(err.body?.message || err.message)); }
+  };
+  screen({ back, title: 'Report a problem', body: [
+    h('h1', {}, 'Report a problem'),
+    h('p', { class: 'lead' }, 'Tell the agency what went wrong. Your reference', ctx.transferId ? ' and transfer ID are' : ' is', ' sent with your message.'),
+    ctx.problem ? h('div', { class: 'sw-status' }, lucide('alert'), ctx.problem) : null,
+    h('form', { onsubmit: go, class: 'sw-form' },
+      reference ? h('div', { class: 'sw-field' }, h('label', {}, 'Reference'), h('input', { value: reference, disabled: true })) : null,
+      h('div', { class: 'sw-field' }, h('label', { for: 'rp-text' }, 'What happened?'), text),
+      h('div', { class: 'sw-field' }, h('label', { for: 'rp-phone' }, 'Phone for the reply (SMS)'), phone),
+      h('div', { class: 'sw-field' }, h('label', { for: 'rp-email' }, 'Email for the reply'), email),
+      send),
+    out] });
 }
 
 // ---------- Screens ----------
@@ -155,7 +198,8 @@ function enterRef(error, note) {
   const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Find my bill');
   const fail = text => {
     ref.setAttribute('aria-invalid', 'true');
-    put(out, errorBox(text, null, () => { put(out); ref.removeAttribute('aria-invalid'); ref.focus(); ref.select(); }));
+    put(out, errorBox(text, null, () => { put(out); ref.removeAttribute('aria-invalid'); ref.focus(); ref.select(); },
+      { alias: biller.alias, reference: () => ref.value.trim().toUpperCase(), back: () => enterRef() }));
     out.scrollIntoView({ block: 'nearest' });
   };
   if (error) fail(error);
@@ -325,7 +369,8 @@ function confirmBill() {
       put(out, errorBox(err.body?.message || err.message, [
         err.body?.errorCode ? `Support code: ${err.body.appCode || err.body.errorCode}` : null,
         'You have not been charged. Your reference is still unpaid.'],
-      () => { put(out); unbusy(payBtn); payBtn.focus(); }));
+      () => { put(out); unbusy(payBtn); payBtn.focus(); },
+      { alias: b.alias, reference: b.reference, transferId: err.body?.transferId, back: () => enterRef() }));
       out.scrollIntoView({ block: 'end' });
     }
   };
@@ -372,6 +417,7 @@ function receipt(r, again) {
     setTimeout(() => { copyBtn.classList.remove('done'); put(copyBtn, lucide('copy')); copyBtn.setAttribute('aria-label', 'Copy transfer ID'); }, 1800);
   };
   const row = (k, v, cls) => h('div', {}, h('dt', {}, k), h('dd', { class: cls || null }, v));
+  const help = h('p', { class: 'sw-help', hidden: true });
   screen({ title: again ? 'Receipt' : null, back: again ? home : null, body: [
     h('p', { class: 'sw-print-title' }, `${BRAND} · Government payment receipt`),
     x ? h('div', { class: 'sw-done' }, again ? null : successIcon(),
@@ -392,10 +438,19 @@ function receipt(r, again) {
         row('Date', when(x.issued_at)),
         h('div', {}, h('dt', {}, 'Transfer ID'), h('dd', { class: 'mono' }, h('span', { title: tid }, `${tid.slice(0, 8)}...`), copyBtn))))
       : h('div', { class: 'sw-status' }, lucide('receipt'), `Payment committed (transfer ${r.transferId}). Your receipt will appear shortly.`),
+    help,
     h('div', { class: 'sw-actions btn-row' },
       x ? h('button', { class: 'btn', type: 'button', onclick: () => window.print() }, lucide('download'), 'Download receipt') : null,
       h('button', { class: 'btn primary', type: 'button', onclick: again ? home : startOrError }, 'Done')),
+    x ? h('button', { class: 'btn ghost sw-report', type: 'button', onclick: () => reportProblem({ reference: x.reference, transferId: tid,
+      back: () => receipt(r, true) }) }, lucide('flag'), 'Report a problem with this payment') : null,
   ] });
+  // Support contacts set by the agency, shown on the receipt.
+  if (x) api('GET', `/api/citizen/support?reference=${encodeURIComponent(x.reference)}`).then(s => {
+    if (!s || (!s.supportPhone && !s.supportEmail)) return;
+    put(help, lucide('headset'), h('span', {}, 'Need help? ', [s.supportPhone && `Call ${s.supportPhone}`, s.supportEmail && `email ${s.supportEmail}`].filter(Boolean).join(' or ')));
+    help.hidden = false;
+  }).catch(() => {});
 }
 
 startOrError();

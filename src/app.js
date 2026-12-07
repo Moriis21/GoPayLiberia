@@ -48,7 +48,11 @@ function buildApp() {
   app.use('/api/admin', require('./admin/routes'));
   app.use('/api/g2p', require('./g2p/routes'));
   app.use('/api/p2g', require('./p2g/routes'));
+  const support = require('./notify/routes');
+  app.use('/api/citizen', support.citizen);   // report a problem and support contacts (Sapo Wallet)
   app.use('/api/citizen', require('./p2g/citizenRoutes'));
+  app.use('/api/notify', support.notify);
+  app.use('/api/issues', support.issues);
 
   // CR-02: trace a business record to its Mojaloop transfer and back.
   app.get('/api/trace', auth.requireRole(), wrap(async (req, res) => {

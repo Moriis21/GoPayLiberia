@@ -12,6 +12,7 @@ const rep = require('./reports');
 const { toCsv } = require('../util/csv');
 const { parse } = require('csv-parse/sync');
 const QRCode = require('qrcode');
+const notify = require('../notify/service');
 
 const r = express.Router();
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -148,11 +149,19 @@ r.post('/obligations', rev, wrap(async (req, res) => {
   let reference = String(req.body.reference || '').trim().toUpperCase();
   if (reference && !/^[A-Z0-9-]{4,32}$/.test(reference)) throw new HttpError(400, 'Reference must be 4 to 32 letters, digits or dashes');
   if (!reference) reference = `${agency.code}-${s.payment_type === 'CUSTOMS' ? 'C' : 'D'}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  // Optional citizen contact (to send the bill, reminders and the payment confirmation) and due date.
+  const phone = req.body.citizenMsisdn ? notify.cleanPhone(req.body.citizenMsisdn) : null;
+  const email = req.body.citizenEmail ? String(req.body.citizenEmail).trim() : null;
+  const due = req.body.dueDate ? String(req.body.dueDate).slice(0, 10) : null;
+  if (phone && !notify.validPhone(phone)) throw new HttpError(400, 'Citizen phone must be 7 to 15 digits');
+  if (email && !notify.validEmail(email)) throw new HttpError(400, 'Citizen email is not valid');
+  if (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(due)))) throw new HttpError(400, 'Due date is not valid');
   try {
     const { rows: [o] } = await db.query(
-      `INSERT INTO payment_obligation (reference, agency_id, service_id, payment_type, taxpayer_name, amount_due, currency, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [reference, agency.id, s.id, s.payment_type, req.body.taxpayerName, fmt(amount), s.currency, req.user.username]);
+      `INSERT INTO payment_obligation (reference, agency_id, service_id, payment_type, taxpayer_name, amount_due, currency, created_by,
+                                       citizen_msisdn, citizen_email, due_date)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [reference, agency.id, s.id, s.payment_type, req.body.taxpayerName, fmt(amount), s.currency, req.user.username, phone, email, due]);
     await audit(req.user.username, 'OBLIGATION_CREATED', 'payment', reference, { serviceId: s.id, amount: fmt(amount) });
     res.status(201).json(o);
   } catch (e) { if (e.code === '23505') throw new HttpError(409, 'Reference already exists'); throw e; }
@@ -306,7 +315,12 @@ r.post('/split-test', rev, wrap(async (req, res) => {
 }));
 
 r.get('/dashboard', rev, wrap(async (req, res) => res.json(await rep.dashboard(agencyIdOf(req), req.query))));
-r.get('/reconciliation', rev, wrap(async (req, res) => res.json(await rep.reconcile(req.query, await agencyOf(req)))));
+r.get('/reconciliation', rev, wrap(async (req, res) => {
+  const agency = await agencyOf(req);
+  const out = await rep.reconcile(req.query, agency);
+  await notify.flagMissingCredits(agency.id, out.differences).catch(e => console.error('notify', e.message));
+  res.json(out);
+}));
 
 // RS-B1: pay each party's period total from the collection account through the switch.
 r.post('/distribution/execute', rev, wrap(async (req, res) => {

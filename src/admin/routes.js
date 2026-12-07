@@ -6,6 +6,7 @@ const { requireRole, hashPassword } = require('../auth');
 const { audit } = require('../audit');
 const { HttpError } = require('../errors');
 const { fmt } = require('../money');
+const { validEmail } = require('../notify/service');
 
 const r = express.Router();
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -41,28 +42,40 @@ r.post('/agencies', admin, wrap(async (req, res) => {
 
 r.get('/users', admin, wrap(async (_req, res) => {
   const { rows } = await db.query(
-    `SELECT u.id, u.username, u.full_name, u.role, u.agency_id, a.code AS agency_code, u.active, u.created_at
+    `SELECT u.id, u.username, u.full_name, u.email, u.role, u.agency_id, a.code AS agency_code, u.active, u.created_at
        FROM app_user u LEFT JOIN agency a ON a.id=u.agency_id ORDER BY u.id`);
   res.json(rows);
 }));
 
 r.post('/users', admin, wrap(async (req, res) => {
   const { username, fullName, password, role, agencyId } = req.body;
+  const email = req.body.email ? String(req.body.email).trim() : null;
+  if (email && !validEmail(email)) throw new HttpError(400, 'Email is not valid');
   if (!username || !fullName || !password || !role) throw new HttpError(400, 'Username, full name, password and role are required');
   if (password.length < 10) throw new HttpError(400, 'Password must be at least 10 characters');
   if (!['ADMIN', 'MAKER', 'CHECKER', 'REVENUE_ADMIN'].includes(role)) throw new HttpError(400, 'Unknown role');
   if (role !== 'ADMIN' && !agencyId) throw new HttpError(400, 'Agency users need an agency');
   try {
     const { rows: [u] } = await db.query(
-      `INSERT INTO app_user (agency_id, username, full_name, password_hash, role, created_by) VALUES ($1,$2,$3,$4,$5,$6)
-       RETURNING id, username, full_name, role, agency_id`,
-      [role === 'ADMIN' ? null : agencyId, username, fullName, await hashPassword(password), role, req.user.username]);
+      `INSERT INTO app_user (agency_id, username, full_name, password_hash, role, created_by, email) VALUES ($1,$2,$3,$4,$5,$6,$7)
+       RETURNING id, username, full_name, role, agency_id, email`,
+      [role === 'ADMIN' ? null : agencyId, username, fullName, await hashPassword(password), role, req.user.username, email]);
     await audit(req.user.username, 'USER_CREATED', 'user', u.id, { username, role, agencyId });
     res.status(201).json(u);
   } catch (e) {
     if (e.code === '23505') throw new HttpError(409, 'Username already taken');
     throw e;
   }
+}));
+
+// Admin sets or clears a user's email, so staff also get email copies of their in-app tasks.
+r.put('/users/:id/email', admin, wrap(async (req, res) => {
+  const email = req.body?.email ? String(req.body.email).trim() : null;
+  if (email && !validEmail(email)) throw new HttpError(400, 'Email is not valid');
+  const { rows: [u] } = await db.query('UPDATE app_user SET email=$2 WHERE id=$1 RETURNING id, username, email', [Number(req.params.id) || 0, email]);
+  if (!u) throw new HttpError(404, 'User not found');
+  await audit(req.user.username, 'USER_EMAIL_SET', 'user', u.id, { email: email ? 'set' : 'cleared' });
+  res.json(u);
 }));
 
 // ---------- Hub views ----------
