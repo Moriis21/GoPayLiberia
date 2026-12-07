@@ -13,6 +13,7 @@ const { toCsv } = require('../util/csv');
 const { parse } = require('csv-parse/sync');
 const QRCode = require('qrcode');
 const notify = require('../notify/service');
+const payCode = require('./payCode');
 
 const r = express.Router();
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -163,7 +164,8 @@ r.post('/obligations', rev, wrap(async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
       [reference, agency.id, s.id, s.payment_type, req.body.taxpayerName, fmt(amount), s.currency, req.user.username, phone, email, due]);
     await audit(req.user.username, 'OBLIGATION_CREATED', 'payment', reference, { serviceId: s.id, amount: fmt(amount) });
-    res.status(201).json(o);
+    // With pay codes on, the reply also carries the bill's pay code (the same one the SMS and email will show).
+    res.status(201).json(payCode.enabled() ? { ...o, pay_code: await payCode.codeFor(reference) } : o);
   } catch (e) { if (e.code === '23505') throw new HttpError(409, 'Reference already exists'); throw e; }
 }));
 // ---------- Payment notice with QR code (RS-B2) ----------

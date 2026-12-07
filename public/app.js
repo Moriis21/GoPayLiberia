@@ -211,7 +211,9 @@ function shell(content) {
     h('div', { class: 'side-head' },
       h('a', { class: 'side-brand', href: '#/', 'aria-label': 'GoPay Liberia home' }, h('img', { src: '/logo.png', alt: 'GoPay Liberia' })),
       toggle),
-    h('div', { class: 'side-links' }, entries),
+    h('div', { class: 'side-links' }, entries,
+      ['ADMIN', 'REVENUE_ADMIN'].includes(S.user.role) ? whenPhoneOn(h('button', { type: 'button', class: 'nav-item', title: 'Citizen phone',
+        onclick: () => { document.body.classList.remove('nav-open'); openPhone(); } }, lucide('smartphone'), h('span', { class: 'nav-text' }, 'Citizen phone'))) : null),
     h('div', { class: 'side-foot' }, h('span', {}, 'Built by ', h('b', {}, 'Loop Masters')), h('span', { class: 'ver' }, 'v0.1.0')));
   nav.addEventListener('click', e => { if (e.target.closest('a.nav-item')) document.body.classList.remove('nav-open'); });
   const opener = h('button', { type: 'button', class: 'nav-open-btn', 'aria-label': 'Open the menu', 'aria-controls': 'side-nav' }, lucide('menu'));
@@ -679,17 +681,30 @@ const nextMonth = () => { const d = new Date(); return new Date(Date.UTC(d.getUT
 const CURRENCY_NAMES = { LRD: 'Liberian dollar', USD: 'US dollar' };
 const isoDay = d => d.toISOString().slice(0, 10);
 const addDays = (day, n) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return isoDay(d); };
-// "Open citizen phone" (PHONE_SIMULATOR_ENABLED): the citizen's number and email go to the phone page through this
-// browser's storage, not the address bar. Shown only when the simulator is on.
+// Citizen phone simulator (PHONE_SIMULATOR_ENABLED). The citizen's number and email go to the phone page through this
+// browser's storage, not the address bar. Everything here is hidden when the simulator is off.
 let phoneCfg = null;
+const phoneConfig = () => (phoneCfg ||= fetch('/api/phone/config').then(r => r.json()).catch(() => ({ enabled: false })));
+const whenPhoneOn = el => { el.hidden = true; phoneConfig().then(c => { el.hidden = !c.enabled; }); return el; };
+let phoneWin = null;
+// Opens the phone in its own phone-sized window (a normal tab on a phone), or brings back the one already open.
+// An open phone window picks up the new citizen through the storage event; "show" opens that bill's SMS.
+function openPhone(state) {
+  if (state) {
+    try { localStorage.setItem('gopay.phone', JSON.stringify({ ...JSON.parse(localStorage.getItem('gopay.phone') || '{}'), mode: 'smart', ...state })); } catch { /* storage blocked */ }
+  }
+  const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  if (!phoneWin || phoneWin.closed) {
+    phoneWin = window.open('', 'gopay-phone', small ? '' : 'popup,width=420,height=900');
+    if (!phoneWin) return toast('err', 'The browser blocked the phone window. Allow pop-ups for this site and try again.');
+    let fresh = true; try { fresh = !/\/phone(\.html)?$/.test(phoneWin.location.pathname); } catch { /* still loading */ }
+    if (fresh) phoneWin.location.href = '/phone.html';
+  }
+  phoneWin.focus();
+}
+const citizenState = o => ({ msisdn: o.citizen_msisdn, email: (o.citizen_email || '').toLowerCase() });
 function citizenPhoneButton(o) {
-  const b = h('button', { hidden: true, onclick: () => {
-    try { localStorage.setItem('gopay.phone', JSON.stringify({ ...JSON.parse(localStorage.getItem('gopay.phone') || '{}'),
-      msisdn: o.citizen_msisdn, email: (o.citizen_email || '').toLowerCase(), mode: 'smart' })); } catch { /* storage blocked */ }
-    window.open('/phone.html', '_blank', 'noopener');
-  } }, lucide('smartphone'), 'Open citizen phone');
-  (phoneCfg ||= fetch('/api/phone/config').then(r => r.json()).then(j => !!j.enabled).catch(() => false)).then(on => { b.hidden = !on; });
-  return b;
+  return whenPhoneOn(h('button', { onclick: () => openPhone(citizenState(o)) }, lucide('smartphone'), 'Open citizen phone'));
 }
 const longDate = day => new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fmtMoney = v => Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -965,6 +980,18 @@ async function editRule(svc) {
     onSubmit: async () => { const r = await api('POST', `/api/p2g/services/${svc.id}/rules`, body()); toast('ok', `Saved rule version ${r.version}`); viewP2gSetup(); } });
 }
 
+// After issuing: the reference, the pay code and, with a citizen phone and the simulator on, "Open on citizen phone".
+function issuedBox(o) {
+  const main = mainEl(); if (!main) return;
+  const box = h('div', { class: 'issued-box', role: 'status' }, lucide('check'),
+    h('div', {}, h('b', {}, `Reference ${o.reference} issued`), h('span', {}, `${o.currency} ${o.amount_due}`,
+      o.pay_code ? [' · Pay code ', h('b', { class: 'mono' }, o.pay_code)] : null,
+      o.citizen_msisdn ? ` · SMS to ${o.citizen_msisdn}` : '')),
+    o.citizen_msisdn ? whenPhoneOn(h('button', { class: 'primary', type: 'button', onclick: () => openPhone({ ...citizenState(o), show: o.reference }) },
+      lucide('smartphone'), 'Open on citizen phone')) : null,
+    h('button', { class: 'ghost', type: 'button', 'aria-label': 'Close', onclick: () => box.remove() }, lucide('close')));
+  main.prepend(box);
+}
 async function viewP2gReferences() {
   if (!S.p2gAgency) return set(emptyState('No collecting agency yet', 'Register an agency with a collection DFSP first.'));
   const [services, list] = await Promise.all([api('GET', `/api/p2g/services?${aq()}`), api('GET', `/api/p2g/obligations?${aq()}`)]);
@@ -972,7 +999,11 @@ async function viewP2gReferences() {
     const f = { service: h('select', {}, services.map(s => h('option', { value: s.id }, `${s.code} · ${s.name}`))),
       taxpayer: h('input', { required: true }), amount: h('input', { inputmode: 'decimal', placeholder: '0.00' }), reference: h('input', { placeholder: 'Generated if empty', style: 'text-transform:uppercase' }),
       phone: h('input', { inputmode: 'tel', placeholder: 'e.g. 0886123456' }), email: h('input', { type: 'email', placeholder: 'e.g. name@example.com' }),
-      due: h('input', { type: 'date' }) };
+      due: h('input', { type: 'date' }), demo: h('select', {}, h('option', { value: '' }, 'Choose a demo citizen...')) };
+    // Demo citizen (phone simulator on): fills the phone and the demo email in one click. Typing your own still works.
+    const demoFld = whenPhoneOn(fld('Demo citizen', f.demo));
+    phoneConfig().then(c => { if (c.enabled) (c.sims || []).forEach(m => f.demo.appendChild(h('option', { value: m }, m))); });
+    f.demo.addEventListener('change', () => { if (!f.demo.value) return; f.phone.value = f.demo.value; phoneConfig().then(c => { f.email.value = c.demoEmail || ''; }); });
     const amountFld = fld('Amount due', f.amount);
     const feeNote = h('span', { class: 'fhint' });
     const sync = () => { const s = services.find(x => String(x.id) === f.service.value); const fixed = s?.fee_mode === 'FIXED';
@@ -981,12 +1012,14 @@ async function viewP2gReferences() {
     openDrawer({ title: 'Issue payment reference', submitText: 'Issue reference',
       sections: [fsec('Service', fld('Service', f.service), feeNote), fsec('Taxpayer', fld('Taxpayer name', f.taxpayer), amountFld, fld('Reference', f.reference)),
         fsec('Notify the citizen (optional)', h('p', { class: 'small muted' }, 'With a phone or email, the citizen gets the bill now, reminders before the due date, and a confirmation when paid.'),
-          fgrid(fld('Citizen phone (MSISDN)', f.phone), fld('Citizen email', f.email)), fld('Due date', f.due))],
+          demoFld, fgrid(fld('Citizen phone (MSISDN)', f.phone), fld('Citizen email', f.email)), fld('Due date', f.due))],
       onSubmit: async () => {
         const o = await api('POST', `/api/p2g/obligations?${aq()}`, { serviceId: Number(f.service.value), taxpayerName: f.taxpayer.value,
           amountDue: f.amount.value, reference: f.reference.value.toUpperCase(), agencyId: S.p2gAgency,
           citizenMsisdn: f.phone.value.trim() || undefined, citizenEmail: f.email.value.trim() || undefined, dueDate: f.due.value || undefined });
-        toast('ok', `Reference ${o.reference} issued: ${o.currency} ${o.amount_due}${o.citizen_msisdn || o.citizen_email ? '. The citizen is being notified.' : ''}`); viewP2gReferences();
+        toast('ok', `Reference ${o.reference} issued: ${o.currency} ${o.amount_due}${o.citizen_msisdn || o.citizen_email ? '. The citizen is being notified.' : ''}`);
+        await viewP2gReferences();
+        issuedBox(o);
       } });
   };
   const cap = v => String(v || '').charAt(0) + String(v || '').slice(1).toLowerCase();

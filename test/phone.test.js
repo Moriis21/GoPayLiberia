@@ -155,3 +155,18 @@ test('rate-limited inbox: at most 40 calls a minute from one address', async () 
   while (status !== 429 && n < 50) { status = (await request(app).get('/api/phone/inbox').query({ msisdn: B })).status; n++; }
   assert.equal(status, 429);
 });
+
+test('portal: the phone settings carry the demo SIMs and email; issuing returns the pay code the SMS shows', async () => {
+  const cfg = ok(await request(app).get('/api/phone/config'));
+  assert.equal(cfg.enabled, true);
+  assert.ok(cfg.sims.includes(A) && cfg.sims.includes(B));
+  assert.deepEqual(cfg.sims, ok(await request(app).get('/api/citizen/accounts')).map(a => a.msisdn).filter(m => cfg.sims.includes(m)));
+  assert.equal(cfg.demoEmail, 'citizen.demo@example.org');
+  const o = await issue({ citizenMsisdn: A, citizenEmail: cfg.demoEmail });
+  assert.match(o.pay_code, /^\d{6}$/);
+  const { rows: [sms] } = await db.query("SELECT body FROM message WHERE item_id=$1 AND channel='SMS' AND type='BILL_ISSUED'", [o.reference]);
+  assert.equal(P.payCodeOf(sms.body), o.pay_code);
+  // Without pay codes the reply is unchanged.
+  process.env.PAY_CODES_ENABLED = 'false';
+  try { assert.equal('pay_code' in (await issue({})), false); } finally { process.env.PAY_CODES_ENABLED = 'true'; }
+});

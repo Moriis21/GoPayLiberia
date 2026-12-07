@@ -29,7 +29,7 @@
     badges();
   }
 
-  const S = { sims: [], msisdn: null, email: '', mode: 'smart', ussd: null, messages: [], notifiedUpTo: null, app: 'home', session: null, timer: null };
+  const S = { sims: [], msisdn: null, email: '', mode: 'smart', ussd: null, messages: [], notifiedUpTo: null, app: 'home', session: null, timer: null, show: null };
   const tz = window.APP_TZ || 'Africa/Monrovia';
   const clock = v => P.clock(v || Date.now(), tz);
   const unreadOf = ch => { const r = readSet(); return S.messages.filter(m => m.channel === ch && !r.has(m.id)); };
@@ -228,6 +228,9 @@
     if (S.notifiedUpTo === null) S.notifiedUpTo = top;   // what was there before the page opened is not announced
     const fresh = P.unread(S.messages, S.notifiedUpTo).reverse();
     S.notifiedUpTo = Math.max(S.notifiedUpTo, top);
+    // Opened from the portal with "Open on citizen phone": go straight to that bill's SMS as soon as it is here.
+    const wanted = S.show && S.mode === 'smart' ? S.messages.find(m => m.channel === 'SMS' && m.reference === S.show) : null;
+    if (wanted) { S.show = null; save({ show: null }); thread(wanted.sender); return; }
     if (fresh.length) {
       if (S.mode === 'smart') banner(fresh.find(m => /^(BILL|REMINDER|PAYMENT)/.test(m.type)) || fresh[0]); else basic.alert();
     }
@@ -342,6 +345,16 @@
     const was = saved();
     const pick = [url.get('msisdn'), was.msisdn].find(m => m && S.sims.some(s => s.msisdn === m)) || (S.sims[0] && S.sims[0].msisdn);
     if (url.has('msisdn') || url.has('email') || url.has('mode')) history.replaceState(null, '', location.pathname);
+    S.show = was.show || null;
+    // The portal reuses this window: it writes the next citizen to storage, which this page picks up here.
+    addEventListener('storage', e => {
+      if (e.key !== KEY) return;
+      const x = saved();
+      if (x.show) S.show = x.show;
+      if (x.msisdn && x.msisdn !== S.msisdn && !S.sims.some(s => s.msisdn === x.msisdn)) return;
+      if (x.msisdn !== S.msisdn || (x.email || '') !== S.email || (x.mode || 'smart') !== S.mode) choose({ msisdn: x.msisdn || S.msisdn, email: x.email || '', mode: x.mode || 'smart' });
+      else poll();
+    });
     $('sim').onchange = e => choose({ msisdn: e.target.value });
     $('email').onchange = e => choose({ email: e.target.value.trim().toLowerCase() });
     document.querySelectorAll('.pz-mode button').forEach(b => { b.onclick = () => choose({ mode: b.dataset.mode }); });

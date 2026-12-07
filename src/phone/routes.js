@@ -63,7 +63,9 @@ async function inbox({ msisdn, email }, sinceId = 0, id = null) {
 }
 
 const api = express.Router();
-api.get('/config', (_req, res) => res.json({ enabled: enabled() }));
+// When on, the portal also gets the demo SIMs and the demo email, to fill the Issue reference form in one click.
+const DEMO_EMAIL = 'citizen.demo@example.org';
+api.get('/config', wrap(async (_req, res) => res.json(enabled() ? { enabled: true, sims: await demoSims(), demoEmail: DEMO_EMAIL } : { enabled: false })));
 api.get('/inbox', off, limited, wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(await inbox(await who(req.query), Number(req.query.since) || 0));

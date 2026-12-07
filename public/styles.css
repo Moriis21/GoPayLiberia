@@ -551,3 +551,9 @@ label.check:has(input:checked) { border-color: var(--brand); background: #eef4ff
 .st.ig-MATCH { background: #dcf3e5; color: var(--ok); }
 .st.ig-POSSIBLE_MATCH { background: #fff1d6; color: var(--warn); }
 .st.ig-MISMATCH, .st.ig-NOT_REGISTERED { background: #fde4e1; color: var(--bad); }
+/* Bill issued: reference, pay code and "Open on citizen phone" (phone simulator) */
+.issued-box { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid #A7DDBA; background: #EDF9F1; border-radius: 12px; }
+.issued-box > .lc { color: #17803D; width: 22px; height: 22px; flex: none; }
+.issued-box > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.issued-box > div span { color: var(--muted, #5B6B80); font-size: 13px; }
+.issued-box button.ghost { border: 0; background: none; padding: 6px; }
