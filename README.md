@@ -114,8 +114,9 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 6. [Notifications and support](#notifications-and-support)
 7. [USSD for feature phones](#ussd-for-feature-phones)
 8. [Payroll integrity check (ghost workers)](#payroll-integrity-check-ghost-workers)
-9. [Tests, scaling and project layout](#tests)
-10. [Known limits and open items](#known-limits-and-open-items)
+9. [Receipt verification](#receipt-verification)
+10. [Tests, scaling and project layout](#tests)
+11. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -280,6 +281,12 @@ An extra beyond the brief. While a batch waits for approval, the checker sees a 
 - **Practice data:** [data/demo/Ghost Worker Demo.csv](data/demo/Ghost%20Worker%20Demo.csv), uploaded as "December Teachers Payroll", period 2026-12, 8 records, USD 1,746.25, after the November payroll file has been paid for that period.
 
 Screenshots: [flags](docs/evidence/Ghost%20Worker%20Check%20Flags.png), [name verification](docs/evidence/Ghost%20Worker%20Name%20Verification.png).
+
+## Receipt verification
+
+An extra beyond the brief, off unless `RECEIPT_VERIFY_ENABLED=true`. Every Sapo Wallet receipt carries a QR code that opens the public page `/verify/<receipt number>`. Anyone (a clerk at a counter, a police officer at a checkpoint) can see whether GoPay issued that receipt: **Valid** or **Not found**, with the agency, service, amount, date, reference and a short transfer ID. No names, phone numbers or emails are shown. Checks are limited to 30 a minute from one address. The QR points to `PUBLIC_BASE_URL` when it is set, otherwise to the address the receipt was opened on.
+
+Screenshots: [valid](docs/evidence/Receipt%20Verification%20Valid.png), [not found](docs/evidence/Receipt%20Verification%20Not%20Found.png), [QR on the receipt](docs/evidence/Receipt%20Verification%20QR%20On%20Receipt.png).
 
 ## Tests
 

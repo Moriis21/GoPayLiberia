@@ -418,6 +418,7 @@ function receipt(r, again) {
   };
   const row = (k, v, cls) => h('div', {}, h('dt', {}, k), h('dd', { class: cls || null }, v));
   const help = h('p', { class: 'sw-help', hidden: true });
+  const verifyBox = h('div', { class: 'sw-verify', hidden: true });   // QR to check the receipt (RECEIPT_VERIFY_ENABLED)
   screen({ title: again ? 'Receipt' : null, back: again ? home : null, body: [
     h('p', { class: 'sw-print-title' }, `${BRAND} · Government payment receipt`),
     x ? h('div', { class: 'sw-done' }, again ? null : successIcon(),
@@ -438,6 +439,7 @@ function receipt(r, again) {
         row('Date', when(x.issued_at)),
         h('div', {}, h('dt', {}, 'Transfer ID'), h('dd', { class: 'mono' }, h('span', { title: tid }, `${tid.slice(0, 8)}...`), copyBtn))))
       : h('div', { class: 'sw-status' }, lucide('receipt'), `Payment committed (transfer ${r.transferId}). Your receipt will appear shortly.`),
+    verifyBox,
     help,
     h('div', { class: 'sw-actions btn-row' },
       x ? h('button', { class: 'btn', type: 'button', onclick: () => window.print() }, lucide('download'), 'Download receipt') : null,
@@ -445,6 +447,15 @@ function receipt(r, again) {
     x ? h('button', { class: 'btn ghost sw-report', type: 'button', onclick: () => reportProblem({ reference: x.reference, transferId: tid,
       back: () => receipt(r, true) }) }, lucide('flag'), 'Report a problem with this payment') : null,
   ] });
+  // Receipt verification: a QR that opens the public check page for this receipt number.
+  if (x) api('GET', '/api/verify/config').then(c => {
+    if (!c || !c.enabled) return;
+    const url = `/verify/${encodeURIComponent(x.receipt_no)}`;
+    put(verifyBox, h('img', { src: `/api/verify/${encodeURIComponent(x.receipt_no)}/qr.png`, alt: `QR code to verify receipt ${x.receipt_no}`, width: 96, height: 96 }),
+      h('div', {}, h('b', {}, 'Check this receipt'), h('small', {}, 'Anyone can scan this code to confirm GoPay issued this receipt. No personal details are shown.'),
+        h('a', { href: url, target: '_blank', rel: 'noopener' }, 'Open the check page')));
+    verifyBox.hidden = false;
+  }).catch(() => {});
   // Support contacts set by the agency, shown on the receipt.
   if (x) api('GET', `/api/citizen/support?reference=${encodeURIComponent(x.reference)}`).then(s => {
     if (!s || (!s.supportPhone && !s.supportEmail)) return;

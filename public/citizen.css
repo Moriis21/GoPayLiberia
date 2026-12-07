@@ -246,3 +246,10 @@
 .sw-done .big.mono { font-size: 28px; }
 .sw-help[hidden] { display: none; }
 .sw-field input[type="email"] { text-transform: none; font-family: inherit; font-size: 16px; letter-spacing: 0; }
+/* Receipt verification QR */
+.sw-verify { display: flex; gap: 14px; align-items: center; margin: 14px 0 0; padding: 12px 14px; border: 1px dashed #B9CBC3; border-radius: 14px; background: #fff; }
+.sw-verify[hidden] { display: none; }
+.sw-verify img { flex: none; border-radius: 6px; }
+.sw-verify div { display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.4; }
+.sw-verify small { color: var(--sw-muted); }
+.sw-verify a { font-weight: 600; }
