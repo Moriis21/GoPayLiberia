@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Pay a government bill</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    :root { --ink: #12212E; --muted: #5E6B78; --ok: #12805C; --bad: #B42318; --line: #E3E8EE; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--ink); background: #F3F6F9; }
+    main { max-width: 460px; margin: 0 auto; padding: 28px 16px 40px; }
+    .logo { display: block; height: 44px; margin: 0 auto 18px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px 22px; box-shadow: 0 6px 24px rgba(18, 33, 46, .06); }
+    .state { text-align: center; }
+    .state .ic { width: 64px; height: 64px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+    .state svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .ok .ic { background: #DCF3E5; color: var(--ok); } .bad .ic { background: #FDE4E1; color: var(--bad); }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .ok h1 { color: var(--ok); } .bad h1 { color: var(--bad); }
+    .no { font-family: ui-monospace, Consolas, monospace; font-size: 15px; color: var(--muted); margin: 0; word-break: break-all; }
+    dl { margin: 20px 0 0; border-top: 1px solid var(--line); }
+    dl div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+    dt { color: var(--muted); font-size: 14px; } dd { margin: 0; font-weight: 600; text-align: right; font-size: 14px; }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-weight: 500; }
+    .big { font-size: 26px; font-weight: 700; margin: 14px 0 0; text-align: center; }
+    p.note { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 16px 0 0; }
+    footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 18px; }
+    .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 18px; padding: 14px; border-radius: 12px;
+      background: #0F6B4F; color: #fff; font-weight: 700; font-size: 16px; text-decoration: none; }
+    .alt { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: #F3F6F9; font-size: 14px; line-height: 1.5; }
+    .alt b { font-family: ui-monospace, Consolas, monospace; }
+    .ok-paid .ic { background: #DCF3E5; color: var(--ok); } .ok-paid h1 { color: var(--ok); }
+    .due .ic { background: #E4EEFB; color: #1D5FB4; } .due h1 { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="logo" src="/logo.png" alt="GoPay Liberia">
+    <section class="card" id="card" aria-live="polite"><p class="note">Finding your bill…</p></section>
+    <footer>Government payments powered by GoPay Liberia on Mojaloop.</footer>
+  </main>
+  <script src="/paynow.js"></script>
+</body>
+</html>

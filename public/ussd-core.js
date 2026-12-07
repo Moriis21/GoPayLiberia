@@ -46,9 +46,23 @@
       st.step = 'agency';
       return show(`Choose agency\n${st.choices.map((b, i) => `${i + 1}. ${clean(b.agency_name)}`).join('\n')}`);
     }
+    // A 6-digit pay code (PAY_CODES_ENABLED) stands for a reference and its agency.
+    async function fromCode(code) {
+      const r = await o.api('GET', `/api/paycode/${code}`);
+      if (r.status !== 200) return null;
+      const b = st.billers.find(x => x.alias === r.body.alias);
+      if (!b) return null;
+      st.biller = b;
+      return r.body.reference;
+    }
     async function lookup(v) {
-      const reference = v.toUpperCase().replace(/\s/g, '');
+      let reference = v.toUpperCase().replace(/\s/g, '');
       if (!reference) return show('Enter payment reference');
+      if (/^\d{6}$/.test(reference)) {
+        const ref = await fromCode(reference);
+        if (!ref) return end('Unknown pay code.\nNothing was charged.');
+        reference = ref;
+      }
       const r = await o.api('POST', '/api/citizen/lookup', { alias: st.biller.alias, reference, msisdn: o.msisdn });
       const b = r.body || {};
       if (r.status !== 200 || !b.ok) {
@@ -88,10 +102,15 @@
       const v = String(raw == null ? '' : raw).trim();
       switch (st.step) {
         case 'dial': {
-          if (v.replace(/\s/g, '') !== o.shortCode) return end('Unknown USSD code.');
+          const dialled = v.replace(/\s/g, '');
+          // Direct dial *227*<pay code>#: straight to the bill, ready to confirm.
+          const direct = !!o.payCodes && dialled.startsWith(o.shortCode.replace(/#$/, '*')) && /^\*\d+\*(\d{6})#$/.exec(dialled);
+          if (dialled !== o.shortCode && !direct) return end('Unknown USSD code.');
           const r = await o.api('GET', '/api/citizen/billers');
           if (r.status !== 200) return end('Service not available. Try again later.');
-          st.billers = r.body; st.step = 'main';
+          st.billers = r.body;
+          if (direct) { st.mode = 'pay'; return lookup(direct[1]); }
+          st.step = 'main';
           return show(MENU);
         }
         case 'main':

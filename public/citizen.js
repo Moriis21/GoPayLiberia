@@ -121,6 +121,12 @@ function reportProblem(ctx) {
 // ---------- Screens ----------
 async function start() {
   [C.accounts, C.billers] = await Promise.all([api('GET', '/api/citizen/accounts'), api('GET', '/api/citizen/billers')]);
+  // Opened from a Pay now link (PAY_CODES_ENABLED): fill in the bill once the citizen is in their wallet.
+  const code = new URLSearchParams(location.search).get('code');
+  if (code && /^\d{6}$/.test(code)) {
+    history.replaceState(null, '', location.pathname);
+    C.pending = await api('GET', `/api/paycode/${code}`).catch(() => null);
+  }
   if (C.account) C.account = C.accounts.find(a => a.msisdn === C.account.msisdn) || C.account;
   if (!C.account) return chooseAccount();
   home();
@@ -144,7 +150,17 @@ function chooseAccount() {
   ] });
 }
 
+function openPending() {
+  const p = C.pending; C.pending = null;
+  const b = p && C.billers.find(x => x.alias === p.alias);
+  if (!b) return false;
+  C.alias = b.alias; C.type = b.payment_type; C.bill = { alias: b.alias, reference: p.reference };
+  enterRef(null, `Filled in from your Pay now link: ${cleanName(b.agency_name)}, reference ${p.reference}. Check it and tap Find my bill.`);
+  return true;
+}
+
 function home() {
+  if (C.pending && openPending()) return;
   const a = C.account;
   const bal = Object.entries(a.balance || {});
   const mine = recent().filter(e => e.msisdn === a.msisdn).slice(0, 3);

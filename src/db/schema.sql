@@ -387,3 +387,12 @@ CREATE TABLE IF NOT EXISTS integrity_name_check (
   checked_by   TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS integrity_name_check_batch_idx ON integrity_name_check(batch_id);
+
+-- Pay codes and Pay now links (extra, PAY_CODES_ENABLED). A 6-digit code that points to one reference.
+CREATE TABLE IF NOT EXISTS pay_code (
+  code       CHAR(6) PRIMARY KEY,
+  reference  TEXT NOT NULL UNIQUE REFERENCES payment_obligation(reference),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Attach the QR payment notice to bill and reminder emails (per agency; on by default).
+ALTER TABLE agency_settings ADD COLUMN IF NOT EXISTS qr_on BOOLEAN NOT NULL DEFAULT true;

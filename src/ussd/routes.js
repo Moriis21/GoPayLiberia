@@ -13,7 +13,8 @@ const SESSION_SECONDS = 180;
 const demoPin = () => String(process.env.USSD_DEMO_PIN || '').trim();
 
 r.get('/config', (_req, res) => {
-  res.json({ enabled: ussdEnabled(), shortCode: ussdCode(), sessionSeconds: SESSION_SECONDS, demoPin: !demoPin() });
+  res.json({ enabled: ussdEnabled(), shortCode: ussdCode(), sessionSeconds: SESSION_SECONDS, demoPin: !demoPin(),
+    ...(require('../p2g/payCode').enabled() ? { payCodes: true } : {}) });   // direct dial *227*<pay code>#, only when pay codes are on
 });
 
 // At most 5 wrong PINs per phone number in 5 minutes.

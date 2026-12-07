@@ -57,7 +57,10 @@ function buildApp() {
   app.use('/api/ussd', require('./ussd/routes'));
   const verify = require('./p2g/verifyRoutes');   // receipt verification (RECEIPT_VERIFY_ENABLED)
   app.use('/api/verify', verify.api);
-  app.use(verify.page);   // USSD feature-phone page settings and demo PIN (USSD_ENABLED)
+  app.use(verify.page);
+  const payCode = require('./p2g/payCode');        // pay codes and Pay now links (PAY_CODES_ENABLED)
+  app.use('/api/paycode', payCode.api);
+  app.use(payCode.page);   // USSD feature-phone page settings and demo PIN (USSD_ENABLED)
 
   // CR-02: trace a business record to its Mojaloop transfer and back.
   app.get('/api/trace', auth.requireRole(), wrap(async (req, res) => {

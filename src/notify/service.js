@@ -32,7 +32,7 @@ const validEmail = v => /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,}$/.test(String
 const cleanPhone = v => (v ? String(v).replace(/[\s-]/g, '') : null);
 
 // ---------- Settings per agency (Part 5) ----------
-const DEFAULTS = { sms_on: true, email_on: true, ussd_on: true, integrity_l1_on: true, integrity_l2_on: true, reminder_days: 2, support_phone: null, support_email: null, sender_name: null };
+const DEFAULTS = { sms_on: true, email_on: true, ussd_on: true, qr_on: true, integrity_l1_on: true, integrity_l2_on: true, reminder_days: 2, support_phone: null, support_email: null, sender_name: null };
 // USSD feature-phone payments: off unless USSD_ENABLED=true. The short code is a demo value; in production the mobile
 // network operator or USSD aggregator assigns it.
 const ussdEnabled = () => String(process.env.USSD_ENABLED || '').trim().toLowerCase() === 'true';
@@ -46,6 +46,7 @@ async function settings(agencyId, client = db) {
   out.agency_name = a ? a.name : '';
   out.ussd_enabled = ussdEnabled();
   out.ussd_code = ussdCode();
+  out.pay_codes_enabled = require('../p2g/payCode').enabled();
   return out;
 }
 async function saveSettings(agencyId, body, actor) {
@@ -63,10 +64,12 @@ async function saveSettings(agencyId, body, actor) {
     support_email=$6, sender_name=$7, updated_at=now(), updated_by=$8`, v);
   // Only changed when the caller sends it, so older clients keep the current value.
   if (typeof body.ussdOn === 'boolean') await db.query('UPDATE agency_settings SET ussd_on=$2 WHERE agency_id=$1', [agencyId, body.ussdOn]);
+  if (typeof body.qrOn === 'boolean') await db.query('UPDATE agency_settings SET qr_on=$2 WHERE agency_id=$1', [agencyId, body.qrOn]);
   if (typeof body.integrityL1On === 'boolean') await db.query('UPDATE agency_settings SET integrity_l1_on=$2 WHERE agency_id=$1', [agencyId, body.integrityL1On]);
   if (typeof body.integrityL2On === 'boolean') await db.query('UPDATE agency_settings SET integrity_l2_on=$2 WHERE agency_id=$1', [agencyId, body.integrityL2On]);
   await audit(actor, 'NOTIFICATION_SETTINGS_CHANGED', 'agency', agencyId, { smsOn: v[1], emailOn: v[2], reminderDays: days, supportPhone: phone, supportEmail: email, senderName: sender,
     ...(typeof body.ussdOn === 'boolean' ? { ussdOn: body.ussdOn } : {}),
+    ...(typeof body.qrOn === 'boolean' ? { qrOn: body.qrOn } : {}),
     ...(typeof body.integrityL1On === 'boolean' ? { integrityL1On: body.integrityL1On } : {}),
     ...(typeof body.integrityL2On === 'boolean' ? { integrityL2On: body.integrityL2On } : {}) });
   return settings(agencyId);
@@ -144,8 +147,50 @@ async function obligation(ref) {
 }
 const hasContact = o => !!(o.citizen_msisdn || o.citizen_email);
 
+// An SMS that keeps its end (code and link) whole: only the start is shortened when the text is too long.
+function fit(head, tail) {
+  const room = SMS_MAX - tail.length;
+  const h = plain(head).replace(/\n+/g, ' ');
+  return (h.length <= room ? h : `${h.slice(0, room - 3).trimEnd()}...`) + tail;
+}
+
+// Pay codes on (PAY_CODES_ENABLED): every message starts with the reference, and carries the 6-digit pay code, the
+// Pay now link and, when USSD is on, the direct dial *227*<code>#. The QR notice is attached only when the agency keeps it on.
+async function billMessageWithCode(o, kind, key, s) {
+  const pc = require('../p2g/payCode');
+  const code = await pc.codeFor(o.reference);
+  const link = pc.payLink(code);
+  const amount = money(o.currency, o.amount_due);
+  const due = o.due_date ? ` due ${day(o.due_date)}` : '';
+  const ussd = ussdEnabled() && s.ussd_on;
+  const qr = s.qr_on && !!o.alias;
+  const lead = kind === 'BILL_ISSUED' ? '' : kind === 'REMINDER_DUE' ? 'Reminder, due today: ' : 'Reminder: ';
+  const sms = fit(`Ref ${o.reference}: ${s.sender} ${lead}${o.service_name} ${amount}${due}.`, ` Pay code ${code}. Pay now: ${link}`);
+  const subject = `${o.reference}: ${kind === 'BILL_ISSUED' ? 'Payment notice' : 'Payment reminder'}, ${o.service_name} ${amount}`;
+  let n = 0;
+  const way = t => `${++n}. ${t}`;
+  const emailBody = [`Reference: ${o.reference}`, `Pay code: ${code}`, '', `Dear ${o.taxpayer_name},`, '',
+    kind === 'BILL_ISSUED' ? `${s.agency_name || s.sender} has issued a payment notice.` : `This is a reminder that this payment is not yet received${kind === 'REMINDER_DUE' ? ' and is due today' : ''}.`, '',
+    `Service: ${o.service_name}`, `Amount: ${amount}`, o.due_date ? `Due date: ${day(o.due_date)}` : null, '',
+    'Ways to pay:',
+    way(`Pay now: ${link}`),
+    way(`Any bank or mobile wallet app: choose Pay government and type the reference ${o.reference}.`),
+    qr ? way('Scan the QR code on the attached payment notice with your wallet app.') : null,
+    ussd ? way(`Any phone, no internet needed: dial ${pc.directDial(code)}, check the amount, press 1 to confirm and enter your wallet PIN.`) : null]
+    .filter(x => x !== null).join('\n');
+  const out = await toCitizen({ agencyId: o.agency_id, phone: o.citizen_msisdn, email: o.citizen_email, sms, subject, emailBody,
+    attachment: qr ? `QR:GOPAY:${o.alias}:${o.reference}` : null, type: kind, itemType: 'reference', itemId: o.reference, dedupeKey: key });
+  if (ussd && o.citizen_msisdn && s.sms_on) {
+    const how = await send({ agencyId: o.agency_id, channel: 'SMS', recipient: cleanPhone(o.citizen_msisdn), type: 'USSD_HOW_TO', itemType: 'reference', itemId: o.reference,
+      dedupeKey: `${key}:ussd`, body: `Ref ${o.reference}: No smartphone? Dial ${pc.directDial(code)} and confirm with your wallet PIN.` });
+    if (how) out.push(how);
+  }
+  return out;
+}
+
 async function billMessage(o, kind, key) {
   const s = await settings(o.agency_id);
+  if (s.pay_codes_enabled) return billMessageWithCode(o, kind, key, s);
   const amount = money(o.currency, o.amount_due);
   const due = o.due_date ? ` due ${day(o.due_date)}` : '';
   const lead = kind === 'BILL_ISSUED' ? '' : kind === 'REMINDER_DUE' ? 'Reminder, due today: ' : 'Reminder: ';
@@ -158,12 +203,13 @@ async function billMessage(o, kind, key) {
     `Service: ${o.service_name}`, `Amount: ${amount}`, o.due_date ? `Due date: ${day(o.due_date)}` : null, `Reference: ${o.reference}`, '',
     ...(ussd ? ['Ways to pay:',
       '1. Any bank or mobile wallet app: choose Pay government and type the reference.',
-      '2. Scan the QR code on the attached payment notice with your wallet app.',
-      `3. Any phone, no internet needed: dial ${ussdCode()}, choose 1 Pay government, then ${typeChoice}, enter reference ${o.reference}, check the amount, press 1 to confirm and enter your wallet PIN.`]
-      : ['Pay from any bank or mobile wallet: choose Pay government, then scan the QR code on the attached payment notice or type the reference.'])]
+      ...(s.qr_on ? ['2. Scan the QR code on the attached payment notice with your wallet app.'] : []),
+      `${s.qr_on ? 3 : 2}. Any phone, no internet needed: dial ${ussdCode()}, choose 1 Pay government, then ${typeChoice}, enter reference ${o.reference}, check the amount, press 1 to confirm and enter your wallet PIN.`]
+      : [s.qr_on ? 'Pay from any bank or mobile wallet: choose Pay government, then scan the QR code on the attached payment notice or type the reference.'
+        : 'Pay from any bank or mobile wallet: choose Pay government, then type the reference.'])]
     .filter(x => x !== null).join('\n');
   const out = await toCitizen({ agencyId: o.agency_id, phone: o.citizen_msisdn, email: o.citizen_email, sms, subject, emailBody,
-    attachment: o.alias ? `QR:GOPAY:${o.alias}:${o.reference}` : null, type: kind, itemType: 'reference', itemId: o.reference, dedupeKey: key });
+    attachment: o.alias && s.qr_on ? `QR:GOPAY:${o.alias}:${o.reference}` : null, type: kind, itemType: 'reference', itemId: o.reference, dedupeKey: key });
   // A second short SMS for citizens without a smartphone (bill and reminders), when the agency shows USSD steps.
   if (ussd && o.citizen_msisdn && s.sms_on) {
     const how = await send({ agencyId: o.agency_id, channel: 'SMS', recipient: cleanPhone(o.citizen_msisdn), type: 'USSD_HOW_TO', itemType: 'reference', itemId: o.reference,
@@ -183,9 +229,10 @@ async function paymentReceived(ref, key) {
   const out = [];
   if (hasContact(o)) {
     out.push(...await toCitizen({ agencyId: o.agency_id, phone: o.citizen_msisdn, email: o.citizen_email, type: 'PAYMENT_RECEIVED', itemType: 'reference', itemId: ref, dedupeKey: key,
-      sms: `${s.sender}: Payment received for ${ref}: ${amount} on ${day(o.paid_at)}. Receipt ${receiptNo}. Thank you.`,
-      subject: `Payment received ${ref}: receipt ${receiptNo}`,
-      emailBody: [`Dear ${o.taxpayer_name},`, '', 'We have received your payment. Thank you.', '', `Receipt number: ${receiptNo}`, `Reference: ${ref}`,
+      sms: s.pay_codes_enabled ? `Ref ${ref}: ${s.sender} payment received, ${amount} on ${day(o.paid_at)}. Receipt ${receiptNo}. Thank you.`
+        : `${s.sender}: Payment received for ${ref}: ${amount} on ${day(o.paid_at)}. Receipt ${receiptNo}. Thank you.`,
+      subject: s.pay_codes_enabled ? `${ref}: Payment received, receipt ${receiptNo}` : `Payment received ${ref}: receipt ${receiptNo}`,
+      emailBody: [...(s.pay_codes_enabled ? [`Reference: ${ref}`, ''] : []), `Dear ${o.taxpayer_name},`, '', 'We have received your payment. Thank you.', '', `Receipt number: ${receiptNo}`, `Reference: ${ref}`,
         `Service: ${o.service_name}`, `Amount: ${amount}`, `Date: ${day(o.paid_at)}`].join('\n') }));
   }
   out.push(...await toUsers(await agencyUsers(o.agency_id, ['REVENUE_ADMIN']), { type: 'PAYMENT_RECEIVED_AGENCY', agencyId: o.agency_id,
@@ -317,4 +364,4 @@ function startNotifier() {
 }
 
 module.exports = { send, toUser, toUsers, toCitizen, agencyUsers, admins, settings, saveSettings, billMessage, paymentReceived, remindNow, runReminders,
-  flagMissingCredits, processEvents, startNotifier, ussdEnabled, ussdCode, mask, smsText, plain, money, day, validPhone, validEmail, cleanPhone, SMS_MAX };
+  flagMissingCredits, processEvents, startNotifier, ussdEnabled, fit, ussdCode, mask, smsText, plain, money, day, validPhone, validEmail, cleanPhone, SMS_MAX };

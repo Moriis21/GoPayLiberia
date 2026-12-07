@@ -38,6 +38,7 @@ Every brief ID, its status and its evidence: **[requirements checklist](docs/req
 - **Splits you can prove.** Every committed payment is split to the cent by a versioned rule, stored insert-only, and reconciled with the switch. Our reconciliation caught a real gap on the live hub.
 - **Any phone can pay.** A citizen without a smartphone or internet dials a USSD code, enters the reference and confirms with the wallet PIN, through the same switch and the same checks ([USSD](#ussd-for-feature-phones)).
 - **Ghost workers get caught before the money leaves.** The checker sees shared phone numbers, changed numbers, possible double payments and unusual amounts, and can compare every payroll name with the account holder name at the switch ([integrity check](#payroll-integrity-check-ghost-workers)). It flags only; people decide.
+- **Paying takes one tap or one dial.** Every bill message starts with the reference and carries a 6-digit pay code, a Pay now link and, on a basic phone, `*227*<code>#` ([pay codes](#pay-codes-and-pay-now-links)).
 - **A receipt anyone can check.** The QR on each receipt opens a public page that says Valid or Not found, without personal details ([receipt verification](#receipt-verification)).
 - **Nobody is left wondering.** Citizens get the bill, reminders and the receipt by SMS or email. Checkers are told when a batch waits for them, and makers are told how it ended. Anyone can report a problem, including the citizen from the wallet, and gets the reply where they are ([notifications](#notifications-and-support)).
 - **Built for agencies without IT teams.** Upload the payroll file you already have, approve with a second officer, and get reports a ministry accountant can read.
@@ -120,8 +121,9 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 7. [USSD for feature phones](#ussd-for-feature-phones)
 8. [Payroll integrity check (ghost workers)](#payroll-integrity-check-ghost-workers)
 9. [Receipt verification](#receipt-verification)
-10. [Tests, scaling and project layout](#tests)
-11. [Known limits and open items](#known-limits-and-open-items)
+10. [Pay codes and Pay now links](#pay-codes-and-pay-now-links)
+11. [Tests, scaling and project layout](#tests)
+12. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -293,13 +295,26 @@ An extra beyond the brief, off unless `RECEIPT_VERIFY_ENABLED=true`. Every Sapo 
 
 Screenshots: [valid](docs/evidence/Receipt%20Verification%20Valid.png), [not found](docs/evidence/Receipt%20Verification%20Not%20Found.png), [QR on the receipt](docs/evidence/Receipt%20Verification%20QR%20On%20Receipt.png).
 
+## Pay codes and Pay now links
+
+An extra beyond the brief, off unless `PAY_CODES_ENABLED=true`. It changes only the messages and adds shortcuts; every payment still goes through the same lookup, quote and transfer.
+
+- **Reference first.** Every citizen SMS and email starts with the payment reference, for example `Ref LRA-D-57841C: LRA Business registration fee USD 48.75 ...`, so the citizen and the help desk can find it at a glance.
+- **6-digit pay code.** Each bill gets a random 6-digit code, easier to type on any phone than the reference. Reminders reuse the same code.
+- **Pay now link.** The SMS and email carry `<PUBLIC_BASE_URL>/p/<code>`. The page shows the bill (agency, service, amount, due date, reference; no name, phone or email) and opens the wallet with the bill filled in. The citizen still checks the amount before paying. Code lookups are limited to 30 a minute from one address.
+- **USSD direct dial.** With USSD on, `*227*<code>#` goes straight to the bill, ready to confirm with the wallet PIN. The code can also be typed at the reference prompt.
+- **QR optional.** A per-agency setting, "Attach the QR payment notice to emails" (on by default). Off: the email has no QR attachment and the steps leave the QR out.
+- The SMS keeps the code and the link whole: if the text is too long, only the start is shortened.
+
+Screenshots: [messages](docs/evidence/Bill%20Messages%20With%20Pay%20Code.png), [Pay now page](docs/evidence/Pay%20Now%20Page.png), [wallet filled in](docs/evidence/Pay%20Now%20Wallet%20Filled%20In.png), [USSD direct dial](docs/evidence/USSD%20Direct%20Dial%20Pay%20Code.png).
+
 ## Tests
 
 ```bash
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 72 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check and 5 for receipt verification. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 80 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification and 8 for pay codes. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 
