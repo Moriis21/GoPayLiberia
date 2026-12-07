@@ -6,7 +6,11 @@ Every ID in the Track 1 brief, with its status and a link to the evidence.
 
 **Summary:** 57 IDs. 54 Done, 3 Partly done. Nothing is marked Not done.
 
-**Shown:** *Live* = run on the hackathon Mojaloop hub through Pivotal (5 to 7 December 2026, team5 and wallet5, plus team8 as a second payee DFSP). *Practice* = run on the built-in mock hub. *Code* = enforced in the code and covered by an automated test. Screenshots are in [evidence](evidence), reports in [Demo Reports](Demo%20Reports), all 43 automated tests in [Test Results.txt](Test%20Results.txt).
+**Shown:** *Live* = run on the hackathon Mojaloop hub through Pivotal (5 to 7 December 2026, team5 and wallet5, plus team8 as a second payee DFSP). *Practice* = run on the built-in mock hub. *Code* = enforced in the code and covered by an automated test.
+
+**One transfer per P2G payment:** "Find my bill" starts the citizen's transfer and "Confirm and pay" completes the same one; Cancel or 180 s without confirming declines it. Cancel and expiry were both tested live on 7 December (LRA-D-4865C2 declined, LRA-D-B5CB18 paid with one fresh transfer `01M98QH08XNGA8KZYNEACGZEVK`). The declined-lookup "errors" on the wallet5 Pivotal dashboard before 15:17 UTC on 7 December came from the old lookup method (a lookup transfer declined on purpose, then a second transfer to pay), not from failed payments.
+
+Screenshots are in [evidence](evidence), reports in [Demo Reports](Demo%20Reports), all 43 automated tests in [Test Results.txt](Test%20Results.txt).
 
 ## UC-1: G2P bulk disbursement
 
@@ -45,7 +49,7 @@ Every ID in the Track 1 brief, with its status and a link to the evidence.
 | P2G-02 | Service catalogue | Done | Live | [P2G-02 Services Catalogue](evidence/P2G-02%20Services%20Catalogue.png) |
 | P2G-03 | Payment obligation with unique reference | Done | Live | [RS-04 Licence Split To The Cent Live](evidence/RS-04%20Licence%20Split%20To%20The%20Cent%20Live.png) · [test "D-05"](../test/e2e.test.js#L199) |
 | P2G-04 | Citizen chooses payment type, enters reference, sees the bill | Done | Live | [P2G-04 Citizen Confirms Bill Mobile](evidence/P2G-04%20Citizen%20Confirms%20Bill%20Mobile.png) · [P2G-04 Wrong Payment Type Refused Live](evidence/P2G-04%20Wrong%20Payment%20Type%20Refused%20Live.png) |
-| P2G-05 | Paid through IIPS, reference travels with the transfer | Done | Live | Payee ID value `LRADOMLRAD0001` · [CR-01 Hub Transfer P2G Committed](evidence/CR-01%20Hub%20Transfer%20P2G%20Committed.png) |
+| P2G-05 | Paid through IIPS, reference travels with the transfer | Done | Live | One Pivotal transfer per payment: the citizen confirms on the same transfer that "Find my bill" started (LRD433 `01M98HGRTPSS1Q5EW4844YAZVM`, TM52026 `01M98HPPQ4Z82B3KWZQQPPR2GA`). Payee ID value `LRADOMLRAD0001` · [CR-01 Hub Transfer P2G Committed](evidence/CR-01%20Hub%20Transfer%20P2G%20Committed.png) · [test "P2G_SINGLE_TRANSFER"](../test/pivotal.test.js#L430) |
 | P2G-06 | Fixed fee cannot change; wrong amount refused before transfer | Done | Live | [P2G-E3 Wrong Amount Refused Live](evidence/P2G-E3%20Wrong%20Amount%20Refused%20Live.png) · [test "D-07"](../test/e2e.test.js#L252) |
 | P2G-07 | Paid reference cannot be paid again | Done | Live | [P2G-E2 Already Paid Refused Live](evidence/P2G-E2%20Already%20Paid%20Refused%20Live.png) · [test "D-07"](../test/e2e.test.js#L252) |
 | P2G-08 | Receipt for citizen and agency | Done | Live | [P2G-08 Receipts Live](evidence/P2G-08%20Receipts%20Live.png) · [test "D-06"](../test/e2e.test.js#L231) |
@@ -62,7 +66,7 @@ Every ID in the Track 1 brief, with its status and a link to the evidence.
 | RS-B1 | Execute the distribution through the switch | Done | Practice | Not run live · [test "RS-B1"](../test/e2e.test.js#L335) |
 | RS-B2 | QR on the payment notice | Done | Live | LRA-D-D9DFC9 `01M980AVF222S6WR8HG7AN2T5A` and LRA-D-502E5B `01M980CSJS046N75FN6KB99BHC` paid by scanning the notice · [RS-B2 Payment Notice QR](evidence/RS-B2%20Payment%20Notice%20QR.png) · [test "RS-B2"](../test/e2e.test.js#L284) |
 | RS-B3 | Reconciliation of G with the switch | Done | Live | Caught a real gap: payment B, LRA-C-125158 USD 10.00 `01M961PYD83STDT9HY5Q6YQ2B4`, committed at the hub but its credit_amount never reached GoPay. Flagged as USD −10.00; LRD matches · [RS-B3 Reconciliation Flags Missing Credit Live](evidence/RS-B3%20Reconciliation%20Flags%20Missing%20Credit%20Live.png) · [P2G Reconciliation Report.json](Demo%20Reports/P2G%20Reconciliation%20Report.json) |
-| P2G-E1 | Unknown or mistyped reference | Done | Live | [P2G-E1 Unknown Reference Refused Live](evidence/P2G-E1%20Unknown%20Reference%20Refused%20Live.png) · [test "D-07"](../test/e2e.test.js#L252) |
+| P2G-E1 | Unknown or mistyped reference | Done | Live | Refused by our backend (3204) before any money moves. Known hub limit: the hub does not relay the refusal and times the transfer out, so the wallet shows the message after about 30 seconds · [P2G-E1 Unknown Reference Refused Live](evidence/P2G-E1%20Unknown%20Reference%20Refused%20Live.png) · [test "D-07"](../test/e2e.test.js#L252) |
 | P2G-E2 | Reference already paid | Done | Live | [P2G-E2 Already Paid Refused Live](evidence/P2G-E2%20Already%20Paid%20Refused%20Live.png) |
 | P2G-E3 | Amount does not match | Done | Live | [P2G-E3 Wrong Amount Refused Live](evidence/P2G-E3%20Wrong%20Amount%20Refused%20Live.png) |
 | P2G-E4 | Payer has too little money or the transfer fails | Partly done | Practice | Practice wallet refuses a citizen with too little money; reference stays unpaid, no split. Live: a LRD 5,000,000.00 attempt was refused by Pivotal, but the net debit cap is not proven as the reason · [test "P2G-E4"](../test/pivotal.test.js#L386) · [test "D-07"](../test/e2e.test.js#L252) |

@@ -5,13 +5,13 @@ LRD,Government treasury (N),7979.88
 LRD,Hub fees (total),40.00
 LRD,DFSP fee commission (total),81.00
 LRD,Gross collected (G),10001.00
-USD,Collecting agency (A),28.26
-USD,Service partner (B),5.66
-USD,Government treasury (N),289.85
+USD,Collecting agency (A),28.36
+USD,Service partner (B),5.68
+USD,Government treasury (N),290.23
 USD,Hub fees (total),1.23
-USD,DFSP fee commission (total),2.50
-USD,Gross collected (G),327.50
+USD,DFSP fee commission (total),3.00
+USD,Gross collected (G),328.50
 LRD,DFSP fee commission: Via Mojaloop hub,0.00
 LRD,DFSP fee commission: wallet5,81.00
 USD,DFSP fee commission: Via Mojaloop hub,0.50
-USD,DFSP fee commission: wallet5,2.00
+USD,DFSP fee commission: wallet5,2.50

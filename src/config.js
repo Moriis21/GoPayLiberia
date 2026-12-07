@@ -60,10 +60,10 @@ const config = {
     distributionSubScenario: process.env.PIVOTAL_DISTRIBUTION_SUBSCENARIO || 'BUSINESS_TO_BUSINESS',
     g2pTransactionType: process.env.PIVOTAL_G2P_TRANSACTION_TYPE || 'TRANSFER',
     p2gTransactionType: process.env.PIVOTAL_P2G_TRANSACTION_TYPE || 'PAYMENT',
-    // P2G_SINGLE_TRANSFER=false (default): the flow proven on the live hub (a lookup transfer declined on purpose,
-    // then a second transfer to pay). true: "Find my bill" starts the citizen's transfer and holds it at party
+    // P2G_SINGLE_TRANSFER=true (default, proven live): "Find my bill" starts the citizen's transfer and holds it at party
     // confirmation; "Confirm and pay" accepts that same transfer, so one payment is one Pivotal transfer.
-    singleTransfer: String(process.env.P2G_SINGLE_TRANSFER ?? 'false').trim().toLowerCase() === 'true',
+    // false: the earlier flow (a lookup transfer declined on purpose, then a second transfer to pay).
+    singleTransfer: String(process.env.P2G_SINGLE_TRANSFER ?? 'true').trim().toLowerCase() !== 'false',
     // Seconds a held transfer waits for "Confirm and pay" before the app declines it
     holdSeconds: Number(process.env.P2G_HOLD_SECONDS || 180),
     // Funds the government may disburse per currency (G2P-09) when the hub admin API is not reachable

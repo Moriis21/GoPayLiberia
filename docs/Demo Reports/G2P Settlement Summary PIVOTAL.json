@@ -53,20 +53,20 @@
     {
       "fspId": "wallet5",
       "currency": "USD",
-      "sentCount": 7,
-      "sentValue": "288.75",
+      "sentCount": 8,
+      "sentValue": "289.75",
       "receivedCount": 3,
       "receivedValue": "8.50",
-      "net": "-280.25"
+      "net": "-281.25"
     },
     {
       "fspId": "team5",
       "currency": "USD",
       "sentCount": 3,
       "sentValue": "8.50",
-      "receivedCount": 8,
-      "receivedValue": "337.50",
-      "net": "329.00"
+      "receivedCount": 9,
+      "receivedValue": "338.50",
+      "net": "330.00"
     },
     {
       "fspId": "team8",

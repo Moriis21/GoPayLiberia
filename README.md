@@ -17,7 +17,9 @@ Through Pivotal, 5 to 7 December 2026. Our DFSPs: `team5` (government: pays G2P,
 | Use case | Committed at the hub | Recorded by GoPay | Payee DFSP |
 | --- | --- | --- | --- |
 | G2P | 26 payments: LRD 326.00 (23) and USD 8.50 (3) | All 26, reconciled with the switch. Plus 1 failed on purpose (unregistered number), 1 batch held for funds | wallet5: LRD 322.00 (21), USD 8.50 (3). team8: LRD 4.00 (2) |
-| P2G | 14 payments: LRD 10,001.00 (5) and USD 337.50 (9) | 13, split to the cent. 1 (USD 10.00) flagged by our reconciliation: the hub never sent its credit | team5 (paid from wallet5) |
+| P2G | 14 payments: LRD 10,001.00 (5) and USD 338.50 (9) | 13, split to the cent. 1 (USD 10.00) flagged by our reconciliation: the hub never sent its credit | team5 (paid from wallet5) |
+
+**One transfer per citizen payment.** In Sapo Wallet, "Find my bill" starts the citizen's own Pivotal transfer and holds it at party confirmation; "Confirm and pay" completes that same transfer. Cancel, or 180 seconds without confirming, declines it and nothing moves. Proven live on 7 December: LRD433 and TM52026 paid on their held transfer, a Cancel test declined its held transfer, and an expiry test declined the held transfer and paid with exactly one fresh transfer.
 
 | What it proves | Pivotal transfer ID |
 | --- | --- |
@@ -157,12 +159,14 @@ Settlement summary, window PIVOTAL, payer team5: team8 LRD 2 / 4.00; wallet5 LRD
 | 7 Dec | LRA-D-502E5B | Driver's licence | LRD 2,500.00 | **QR** | `01M980CSJS046N75FN6KB99BHC` | 375.00 / 100.00 / 10.00 / 20.25 / 1,994.75 |
 | 7 Dec | LRD433 | Business registration | USD 100.00 | typed, one-transfer flow | `01M98HGRTPSS1Q5EW4844YAZVM` | 10.00 / 2.00 / 0.44 / 0.50 / 87.06 |
 | 7 Dec | TM52026 | Driver's licence | LRD 2,500.00 | typed, one-transfer flow | `01M98HPPQ4Z82B3KWZQQPPR2GA` | 375.00 / 100.00 / 10.00 / 20.25 / 1,994.75 |
+| 7 Dec | LRA-D-4865C2 | Business registration | USD 1.00 | Cancel test: Find my bill, then Cancel | `01M98QAG7XDSP7V1DRGM7Q630A` declined (4101) | Not paid, reference UNPAID, no split |
+| 7 Dec | LRA-D-B5CB18 | Business registration | USD 1.00 | Expiry test: held `01M98QAWTZMDG1Z0KDSSG5B4QY` declined after 180 s, then paid | `01M98QH08XNGA8KZYNEACGZEVK` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
 
 - For each payment the hub called our agency backend three times: find_user_quote, calculate_fee (checks the amount and reserves the bill) and credit_amount (records the payment, its split and both receipts).
 - **Mentors' correction (5 December):** the split applies to domestic payments only; customs goes 100% to the treasury. Customs got rule version 2, *Treasury only (100%)*. LRA-C-0001 keeps its version 1 split, because split records never change (RS-07).
 - **Payment from outside our app (6 December):** a mentor paid LRA-D-2203E2 with their own tool. Earlier the same tool sent 1.00 for that reference, and our calculate_fee refused it (5101, APP-AMOUNT-MISMATCH): the P2G-06 check works for any wallet. The payer DFSP shows "Via Mojaloop hub", because the connector does not send it.
 - **Payment B (6 December):** LRA-C-125158, USD 10.00. Pivotal reports the transfer COMPLETED, but its credit_amount never reached GoPay, so the reference stays UNPAID with no split. Our reconciliation flags USD −10.00 against the switch. We asked the mentors to resend the credit.
-- **One-transfer flow (7 December):** LRD433 and TM52026 used the optional flow in which "Find my bill" holds the citizen's own transfer and "Confirm and pay" completes it, so one payment is one Pivotal transfer. It is off by default (`P2G_SINGLE_TRANSFER=false`) until its cancel and expiry paths are also tested live.
+- **One-transfer flow (7 December):** since 15:17 UTC every P2G payment used exactly one Pivotal transfer (checked in `logs/pivotal.log` and the transfer journal). The declined-lookup "errors" on the wallet5 Pivotal dashboard before 15:17 UTC on 7 December (ABORTED, 4101 "Payer rejected party confirmation") came from the old lookup method, which started a transfer at "Find my bill" and declined it on purpose before paying with a second one. They are not failed payments, and no money moved.
 - **Exceptions refused live before any transfer:** unknown reference (P2G-E1), already paid (P2G-E2), wrong amount (P2G-E3), a domestic reference under customs (P2G-04). An LRD 5,000,000.00 payment was refused by Pivotal, but the net debit cap is not proven as the reason (P2G-E4).
 - On the evening of 5 December Pivotal refused citizen payments to team5 with code 5000 (inner 3000) before asking our backend. The hub side was fixed by the next morning. Our requests did not change.
 
@@ -217,7 +221,7 @@ The hackathon hub is reached through Pivotal. `test/pivotal.test.js` runs both u
 - Pivotal transfer IDs are ULIDs. The database stores UUIDs; each ULID converts to the UUID with the same 128 bits, exactly and reversibly (CR-02).
 - A transfer with no final answer stays In progress. It is never reported as failed, so it is never paid twice. Pivotal has no bulk call, so G2P sends one payment per record, `G2P_CONCURRENCY` at a time.
 - Reconciliation and the settlement summary confirm each transfer with `GET /secured/transferStatus` and use one window, `PIVOTAL`, because the hub's reporting and settlement APIs are not open to teams. The funds check (G2P-09) uses `PIVOTAL_FUNDS_<CURRENCY>` (net debit cap minus position, read in the Operation Portal) minus what GoPay has sent since.
-- `P2G_SINGLE_TRANSFER` (default `false`) switches on the one-transfer citizen flow described above.
+- `P2G_SINGLE_TRANSFER` (default `true`) gives one transfer per citizen payment, as described above. `false` restores the old lookup method (a declined lookup transfer, then a second transfer to pay).
 
 **Set up:** copy `.env.example` to `.env`, set `MOJALOOP_MODE=pivotal` and `PIVOTAL_URL`, and list each DFSP's private key (kept outside the project) in `PIVOTAL_SIGNING_KEYS`. Register the agencies with the DFSP IDs from the trainers. Ask the trainers to point the collection DFSP's connector at `<this app>/pivotal-backend/<collection DFSP>/<PIVOTAL_BACKEND_TOKEN>/`, and restrict that path with the token or `PIVOTAL_BACKEND_ALLOW_IPS`. The backend API is described in [docs/GoPay Pivotal Backend API.yaml](docs/GoPay%20Pivotal%20Backend%20API.yaml).
 
@@ -231,7 +235,7 @@ TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 
 Use an empty throwaway database: the end-to-end test wipes it. 43 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
-**Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 16 s and execute in about 3 minutes, 30 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
+**Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 
 **Project layout**
 
@@ -257,6 +261,7 @@ test/           unit, end-to-end and Pivotal tests
 | Payment B, LRA-C-125158 USD 10.00, committed at the hub but not credited | Flagged by our reconciliation; waiting on the mentors to resend credit_amount |
 | G2P-16 settlement window | One window, `PIVOTAL`, confirmed per transfer; the hub's settlement API is not open to teams |
 | P2G-01 alias in the hub account lookup | Lookup is directed to the agency DFSP; the alias is not registered in the hub |
+| Unknown reference: the hub does not relay our refusal | When our backend refuses an unknown reference (3204), the hub does not pass the refusal back and lets the transfer time out (2004 after 30 s). Sapo Wallet then shows "This reference was not found", about 30 seconds after Find my bill. Seen live for LRACUSC2353 and LRACUSLRAD0010 on 7 December |
 | Refusal reasons for wallets at other DFSPs (CR-03) | The hub does not pass the agency's reason on; only Sapo Wallet can show it. Other wallets see a timeout |
 | Payer DFSP for payments our app did not start (RS-09) | The connector does not send it, so they show "Via Mojaloop hub" |
 | Currency at the quote | `calculate_fee` carries no currency, so the right number in the wrong currency is not caught there |
