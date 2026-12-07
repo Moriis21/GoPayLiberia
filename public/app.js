@@ -679,6 +679,18 @@ const nextMonth = () => { const d = new Date(); return new Date(Date.UTC(d.getUT
 const CURRENCY_NAMES = { LRD: 'Liberian dollar', USD: 'US dollar' };
 const isoDay = d => d.toISOString().slice(0, 10);
 const addDays = (day, n) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return isoDay(d); };
+// "Open citizen phone" (PHONE_SIMULATOR_ENABLED): the citizen's number and email go to the phone page through this
+// browser's storage, not the address bar. Shown only when the simulator is on.
+let phoneCfg = null;
+function citizenPhoneButton(o) {
+  const b = h('button', { hidden: true, onclick: () => {
+    try { localStorage.setItem('gopay.phone', JSON.stringify({ ...JSON.parse(localStorage.getItem('gopay.phone') || '{}'),
+      msisdn: o.citizen_msisdn, email: (o.citizen_email || '').toLowerCase(), mode: 'smart' })); } catch { /* storage blocked */ }
+    window.open('/phone.html', '_blank', 'noopener');
+  } }, lucide('smartphone'), 'Open citizen phone');
+  (phoneCfg ||= fetch('/api/phone/config').then(r => r.json()).then(j => !!j.enabled).catch(() => false)).then(on => { b.hidden = !on; });
+  return b;
+}
 const longDate = day => new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fmtMoney = v => Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pctOf = (part, whole) => (Number(whole) ? `${(Number(part) / Number(whole) * 100).toFixed(1)}% of G` : '');
@@ -800,6 +812,7 @@ async function showReference(r) {
           put(msgsBox, await messagesFor('reference', r.reference, true));
         }, remindOut) }, lucide('bell'), 'Send reminder') : null,
         S.user.role === 'REVENUE_ADMIN' ? h('button', { onclick: () => { close(); reportProblem({ itemType: 'reference', itemRef: r.reference, label: `Payment reference ${r.reference}` }); } }, lucide('flag'), 'Report a problem') : null,
+        o.citizen_msisdn ? citizenPhoneButton(o) : null,
         h('button', { onclick: () => { S.traceQuery = r.reference; close(); location.hash = '#/trace'; } }, lucide('trace'), 'Open full trace')),
       h('h4', { class: 'msgs-h' }, 'Messages'), msgsBox);
     put(msgsBox, await messagesFor('reference', r.reference, true));

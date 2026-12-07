@@ -120,13 +120,17 @@ function reportProblem(ctx) {
 
 // ---------- Screens ----------
 async function start() {
+  const params = new URLSearchParams(location.search);
   [C.accounts, C.billers] = await Promise.all([api('GET', '/api/citizen/accounts'), api('GET', '/api/citizen/billers')]);
   // Opened from a Pay now link (PAY_CODES_ENABLED): fill in the bill once the citizen is in their wallet.
-  const code = new URLSearchParams(location.search).get('code');
+  const code = params.get('code');
   if (code && /^\d{6}$/.test(code)) {
     history.replaceState(null, '', location.pathname);
     C.pending = await api('GET', `/api/paycode/${code}`).catch(() => null);
   }
+  // Opened inside the citizen phone simulator: the phone's SIM is the wallet (only a demo account from the list).
+  const sim = params.get('msisdn');
+  if (sim && !C.account) C.account = C.accounts.find(x => x.msisdn === sim) || null;
   if (C.account) C.account = C.accounts.find(a => a.msisdn === C.account.msisdn) || C.account;
   if (!C.account) return chooseAccount();
   home();

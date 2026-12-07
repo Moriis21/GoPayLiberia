@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>GoPay citizen phone</title>
+  <link rel="icon" href="/wallet.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/phone.css">
+</head>
+<body>
+  <header class="pz-top">
+    <div class="pz-brand"><img src="/logo.png" alt="GoPay Liberia" height="30"><span>Citizen phone</span></div>
+    <label class="pz-field">Citizen phone number <select id="sim" aria-label="Citizen phone number"></select></label>
+    <label class="pz-field grow">Email for bill emails (optional) <input id="email" type="email" placeholder="e.g. citizen@example.org" autocomplete="off"></label>
+    <div class="pz-mode" role="radiogroup" aria-label="Phone type">
+      <button type="button" role="radio" data-mode="smart" aria-checked="true">Smartphone (touch)</button>
+      <button type="button" role="radio" data-mode="basic" aria-checked="false">Basic phone (keypad)</button>
+    </div>
+  </header>
+  <main class="pz-stage">
+    <section class="pz-notes" aria-label="About this page">
+      <p class="pz-kicker">Demo</p>
+      <h1>The citizen's phone</h1>
+      <p>Bills, reminders and receipts arrive here as SMS and email, exactly as GoPay sent them. The citizen pays from the phone:
+        with the Pay now link in Sapo Wallet, or by dialling the USSD code on any phone.</p>
+      <ul>
+        <li>Only the demo SIM numbers are shown, and an email only for bills sent to that SIM.</li>
+        <li>Paying uses the same Sapo Wallet and USSD flows and the same national switch: nothing is paid without the citizen confirming.</li>
+      </ul>
+    </section>
+    <div id="device" class="pz-device" aria-live="polite"></div>
+  </main>
+  <noscript>This page needs JavaScript.</noscript>
+  <script src="/app-tz.js"></script>
+  <script src="/ui.js"></script>
+  <script src="/icons.js"></script>
+  <script src="/ussd-core.js"></script>
+  <script src="/phone-core.js"></script>
+  <script src="/phone.js"></script>
+</body>
+</html>

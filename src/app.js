@@ -60,7 +60,9 @@ function buildApp() {
   app.use(verify.page);
   const payCode = require('./p2g/payCode');        // pay codes and Pay now links (PAY_CODES_ENABLED)
   app.use('/api/paycode', payCode.api);
-  app.use(payCode.page);   // USSD feature-phone page settings and demo PIN (USSD_ENABLED)
+  app.use(payCode.page);
+  app.use('/api/phone', require('./phone/routes').api);   // citizen phone simulator (PHONE_SIMULATOR_ENABLED)
+  app.get(['/phone.html', '/phone'], (_req, res, next) => (require('./phone/routes').enabled() ? next() : res.status(404).send('Not found')));   // USSD feature-phone page settings and demo PIN (USSD_ENABLED)
 
   // CR-02: trace a business record to its Mojaloop transfer and back.
   app.get('/api/trace', auth.requireRole(), wrap(async (req, res) => {
