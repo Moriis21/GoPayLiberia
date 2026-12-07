@@ -1,0 +1,9 @@
+row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description
+1,Ruth Tarr,EMP-2001,MSISDN,231770000021,wallet-a,150.00,USD,December 2026 salary
+2,Prince Johnson,EMP-2002,MSISDN,231770000001,wallet-a,120.00,USD,December 2026 salary
+3,Joseph Togba,EMP-1002,MSISDN,231880000022,bank-b,134.50,USD,December 2026 salary
+4,Fatu Sirleaf,EMP-1003,MSISDN,231770000003,wallet-a,141.75,USD,December 2026 salary
+5,Momo Gbeh,EMP-1011,MSISDN,231770000011,wallet-a,850.00,USD,December 2026 salary
+6,Sam Ghost,EMP-2006,MSISDN,231771234568,wallet-a,75.00,USD,December 2026 salary
+7,A. Kamara,EMP-2007,MSISDN,231880000021,bank-b,140.00,USD,December 2026 salary
+8,Ester Flomo,EMP-2008,MSISDN,231770000023,wallet-a,135.00,USD,December 2026 salary

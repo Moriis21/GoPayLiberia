@@ -506,6 +506,7 @@ async function viewBatch(m) {
     const tabs = h('div', { class: 'tabs' }, [['records', `Records (${records.length})`], ['notifications', 'Beneficiary SMS'], ['messages', 'Messages'], ['recon', 'Reconciliation'], ['audit', 'Audit trail']]
       .map(([k, l]) => h('button', { class: tab === k ? 'active' : '', onclick: () => { tab = k; load(); } }, l)));
     const tabBody = h('div');
+    const igHost = h('div');   // payroll integrity check (checker, before approval)
     put(body, 
       h('h1', {}, `Batch #${b.id}: ${b.programme}`),
       h('p', { class: 'sub' }, `${b.agency_name} · period ${b.period} · uploaded by ${b.created_by} ${fmtDate(b.created_at)}`,
@@ -519,7 +520,7 @@ async function viewBatch(m) {
       vs.fileErrors?.length ? msg('err', `File errors: ${vs.fileErrors.join(' · ')}. Correct the file or the control totals and upload again.`) : null,
       b.status === 'VALIDATION_ERRORS' && !vs.fileErrors?.length ? msg('warn', `${vs.errorCount} row(s) failed validation. Fix them and upload again, or exclude them to continue with ${vs.validCount} valid row(s).`) : null,
       vs.excluded ? msg('info', `${vs.errorCount} invalid row(s) were excluded by the maker and will not be paid.`) : null,
-      h('div', { class: 'actions' }, actions), out,
+      h('div', { class: 'actions' }, actions), out, igHost,
       (() => {
         const total = Object.values(byStatus).reduce((n, v) => n + v.count, 0);
         const done = ['COMPLETED', 'FAILED', 'REJECTED_AT_VALIDATION'].reduce((n, k) => n + (byStatus[k]?.count || 0), 0);
@@ -545,8 +546,13 @@ async function viewBatch(m) {
         Object.entries(byStatus).map(([status, v]) => ({ status, ...v }))),
       tabs, tabBody);
 
+    if (['CHECKER', 'ADMIN'].includes(role) && b.status === 'PENDING_APPROVAL') integrityPanel(igHost, id, load);
+    // After payment: the account holder name the switch returned, next to the payroll name, when they differ.
+    const switchName = r => r.resolved_name && ['COMPLETED', 'FAILED'].includes(r.status)
+      && r.resolved_name.trim().toLowerCase() !== String(r.beneficiary_name || '').trim().toLowerCase();
     if (tab === 'records') put(tabBody, table([
-      { label: 'Row', key: 'row_no', num: true }, { label: 'Beneficiary', key: 'beneficiary_name' }, { label: 'ID', key: 'beneficiary_id' },
+      { label: 'Row', key: 'row_no', num: true },
+      { label: 'Beneficiary', render: r => switchName(r) ? h('div', { class: 'stack' }, h('span', {}, r.beneficiary_name), h('span', { class: 'sub2', title: 'Account holder name returned by the switch' }, `Switch: ${r.resolved_name}`)) : r.beneficiary_name }, { label: 'ID', key: 'beneficiary_id' },
       { label: 'Identifier', render: r => `${r.id_type || ''} ${r.id_value || ''}` }, { label: 'Payee DFSP', render: r => r.resolved_dfsp_id || r.payee_dfsp_id },
       { label: 'Amount', render: r => r.amount ? `${amt(r.amount)} ${r.currency}` : (r.raw?.amount || ''), num: true }, { label: 'Status', render: r => st(r.status) },
       { label: 'Code', key: 'error_code' }, { label: 'Reason', render: r => r.status === 'REJECTED_AT_VALIDATION' ? (r.validation_errors || []).join('; ') : (r.error_reason || '') },
@@ -995,6 +1001,7 @@ async function openReference(ref) {
 async function viewBatches(filter) {
   let list = await api('GET', '/api/g2p/batches');
   if (filter) list = list.filter(b => b.status === filter);
+  const flags = filter === 'PENDING_APPROVAL' && ['CHECKER', 'ADMIN'].includes(S.user.role) ? await integrityCounts() : null;
   const cap = v => String(v || '').replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase());
   set(await openIssuesCard(), filterTable({ noun: 'batches', rows: list, placeholder: 'Search batches',
     actions: S.user.role === 'MAKER' ? actionBtn('New batch', 'plus', () => { location.hash = '#/new-batch'; }) : null,
@@ -1006,6 +1013,7 @@ async function viewBatches(filter) {
     cols: [{ label: 'Batch', render: r => h('div', { class: 'stack' }, h('b', {}, `#${r.id} · ${r.programme}`), h('span', { class: 'sub2' }, `${S.user.role === 'ADMIN' ? r.agency_code + ' · ' : ''}period ${r.period}${r.parent_batch_id ? ` · resubmits #${r.parent_batch_id}` : ''}`)) },
       { label: 'Records', key: 'control_count', num: true }, { label: 'Control total', num: true, render: r => money(r.control_totals) },
       { label: 'Paid / failed', num: true, render: r => `${r.completed} / ${r.failed}` }, { label: 'Status', render: r => st(r.status) },
+      ...(flags ? [{ label: 'Integrity check', render: r => integrityBadge(flags.get(r.id)) }] : []),
       { label: 'Uploaded', render: r => stack(r.created_by, fmtDate(r.created_at)) }] }));
 }
 

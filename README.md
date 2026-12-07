@@ -113,8 +113,9 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 5. [Connecting to the hackathon environment (pivotal mode)](#connecting-to-the-hackathon-environment-pivotal-mode)
 6. [Notifications and support](#notifications-and-support)
 7. [USSD for feature phones](#ussd-for-feature-phones)
-8. [Tests, scaling and project layout](#tests)
-9. [Known limits and open items](#known-limits-and-open-items)
+8. [Payroll integrity check (ghost workers)](#payroll-integrity-check-ghost-workers)
+9. [Tests, scaling and project layout](#tests)
+10. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -267,6 +268,18 @@ An extra beyond the brief, off unless `USSD_ENABLED=true`. Open `/ussd.html`: a 
 - **In the bill messages.** When USSD is on and the agency's "Show USSD instructions" setting is on (default), bills and reminders send a second short SMS ("No smartphone? Dial *227#, ...") and the email gets a "Ways to pay" section.
 
 Screenshots: [menu](docs/evidence/USSD%20Menu.png), [bill](docs/evidence/USSD%20Bill%20Confirm.png), [paid](docs/evidence/USSD%20Payment%20Successful.png), [SMS](docs/evidence/Bill%20SMS%20With%20USSD%20Instructions.png).
+
+## Payroll integrity check (ghost workers)
+
+An extra beyond the brief. While a batch waits for approval, the checker sees a "Payroll integrity check" panel. It **only flags**: it never blocks, edits or pays anything, and Approve and Reject work exactly as before.
+
+- **Layer 1, on GoPay's own records** (this agency, last 90 days, no switch calls): the same phone number under a different name; the same beneficiary ID with a new phone number; the same person already paid in the same programme and period (possible double payment); an amount more than 3 times the person's usual amount. Each flag names the row, the reason and the earlier batch.
+- **Layer 2, "Verify names on the switch"** (checker): the existing party lookup for every record, and the account holder name compared with the payroll name, ignoring case, spaces, titles and the order of names. Match 90% and above, possible match 75 to 89%, mismatch below 75%, or not registered (with the Mojaloop code). Saved with the batch. On a live switch the checker confirms first, because each lookup shows on the switch dashboard.
+- **Acting on it.** The checker ticks rows and presses "Exclude selected and send back to maker": the decision goes in the audit trail and the batch goes back through the existing Reject, with the rows in the reason. After payment, the records list shows the switch's account name next to the payroll name when they differ.
+- **Settings per agency** (portal administrator, Notification settings page): Layer 1 on or off, Layer 2 on or off; both on by default. The "Waiting for approval" list shows flagged batches.
+- **Practice data:** [data/demo/Ghost Worker Demo.csv](data/demo/Ghost%20Worker%20Demo.csv), uploaded as "December Teachers Payroll", period 2026-12, 8 records, USD 1,746.25, after the November payroll file has been paid for that period.
+
+Screenshots: [flags](docs/evidence/Ghost%20Worker%20Check%20Flags.png), [name verification](docs/evidence/Ghost%20Worker%20Name%20Verification.png).
 
 ## Tests
 

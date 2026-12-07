@@ -32,7 +32,7 @@ const validEmail = v => /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,}$/.test(String
 const cleanPhone = v => (v ? String(v).replace(/[\s-]/g, '') : null);
 
 // ---------- Settings per agency (Part 5) ----------
-const DEFAULTS = { sms_on: true, email_on: true, ussd_on: true, reminder_days: 2, support_phone: null, support_email: null, sender_name: null };
+const DEFAULTS = { sms_on: true, email_on: true, ussd_on: true, integrity_l1_on: true, integrity_l2_on: true, reminder_days: 2, support_phone: null, support_email: null, sender_name: null };
 // USSD feature-phone payments: off unless USSD_ENABLED=true. The short code is a demo value; in production the mobile
 // network operator or USSD aggregator assigns it.
 const ussdEnabled = () => String(process.env.USSD_ENABLED || '').trim().toLowerCase() === 'true';
@@ -63,8 +63,12 @@ async function saveSettings(agencyId, body, actor) {
     support_email=$6, sender_name=$7, updated_at=now(), updated_by=$8`, v);
   // Only changed when the caller sends it, so older clients keep the current value.
   if (typeof body.ussdOn === 'boolean') await db.query('UPDATE agency_settings SET ussd_on=$2 WHERE agency_id=$1', [agencyId, body.ussdOn]);
+  if (typeof body.integrityL1On === 'boolean') await db.query('UPDATE agency_settings SET integrity_l1_on=$2 WHERE agency_id=$1', [agencyId, body.integrityL1On]);
+  if (typeof body.integrityL2On === 'boolean') await db.query('UPDATE agency_settings SET integrity_l2_on=$2 WHERE agency_id=$1', [agencyId, body.integrityL2On]);
   await audit(actor, 'NOTIFICATION_SETTINGS_CHANGED', 'agency', agencyId, { smsOn: v[1], emailOn: v[2], reminderDays: days, supportPhone: phone, supportEmail: email, senderName: sender,
-    ...(typeof body.ussdOn === 'boolean' ? { ussdOn: body.ussdOn } : {}) });
+    ...(typeof body.ussdOn === 'boolean' ? { ussdOn: body.ussdOn } : {}),
+    ...(typeof body.integrityL1On === 'boolean' ? { integrityL1On: body.integrityL1On } : {}),
+    ...(typeof body.integrityL2On === 'boolean' ? { integrityL2On: body.integrityL2On } : {}) });
   return settings(agencyId);
 }
 

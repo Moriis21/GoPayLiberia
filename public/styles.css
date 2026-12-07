@@ -529,3 +529,25 @@ label.check:has(input:checked) { border-color: var(--brand); background: #eef4ff
 .msg-card p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; white-space: pre-line; }
 .msg-card .mc-att { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; color: var(--muted); }
 .msg-card .mc-att .lc { width: 13px; height: 13px; }
+/* Payroll integrity check */
+.ig-card { margin-top: 14px; border-left: 4px solid var(--warn, #b7791f); }
+.ig-head { display: flex; gap: 12px; align-items: flex-start; }
+.ig-head > button { margin-left: auto; white-space: nowrap; }
+.ig-ic { display: inline-flex; padding: 9px; border-radius: 10px; background: #fff4e0; color: #9a5b00; }
+.ig-ic .lc { width: 20px; height: 20px; }
+.ig-tx h3 { margin: 0 0 2px; }
+.ig-tx p { margin: 0; max-width: 760px; }
+.ig-summary { margin: 12px 0 10px; font-size: 14px; }
+.ig-flags { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.ig-flags .st { white-space: nowrap; }
+.ig-reasons { display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.4; max-width: 560px; }
+.ig-link { white-space: nowrap; }
+.ig-names { margin-top: 12px; }
+.ig-names summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+.ig-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.ig-actions input { flex: 1; min-width: 240px; }
+.ig-confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.ig-confirm span { flex: 1; min-width: 220px; }
+.st.ig-MATCH { background: #dcf3e5; color: var(--ok); }
+.st.ig-POSSIBLE_MATCH { background: #fff1d6; color: var(--warn); }
+.st.ig-MISMATCH, .st.ig-NOT_REGISTERED { background: #fde4e1; color: var(--bad); }

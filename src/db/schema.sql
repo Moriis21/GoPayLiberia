@@ -369,3 +369,21 @@ CREATE TABLE IF NOT EXISTS ticket_message (
 -- USSD feature-phone payments (extra). Agencies choose whether bill messages carry the USSD steps; the USSD page itself
 -- is switched on per server with USSD_ENABLED.
 ALTER TABLE agency_settings ADD COLUMN IF NOT EXISTS ussd_on BOOLEAN NOT NULL DEFAULT true;
+
+-- Payroll integrity check (ghost workers, extra). Flags only: it never blocks, edits or pays anything.
+ALTER TABLE agency_settings ADD COLUMN IF NOT EXISTS integrity_l1_on BOOLEAN NOT NULL DEFAULT true;  -- checks on GoPay's own records
+ALTER TABLE agency_settings ADD COLUMN IF NOT EXISTS integrity_l2_on BOOLEAN NOT NULL DEFAULT true;  -- "Verify names on the switch"
+-- The account holder name the switch returned for each record, compared with the payroll name.
+CREATE TABLE IF NOT EXISTS integrity_name_check (
+  record_id    INT PRIMARY KEY REFERENCES batch_record(id),
+  batch_id     INT NOT NULL REFERENCES batch(id),
+  switch_name  TEXT,
+  switch_fsp   TEXT,
+  score        INT,
+  verdict      TEXT NOT NULL CHECK (verdict IN ('MATCH','POSSIBLE_MATCH','MISMATCH','NOT_REGISTERED')),
+  error_code   TEXT,
+  error_reason TEXT,
+  checked_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  checked_by   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS integrity_name_check_batch_idx ON integrity_name_check(batch_id);

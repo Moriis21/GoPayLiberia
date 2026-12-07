@@ -101,6 +101,7 @@ async function viewNotifySettings() {
   const agencyId = S.user.role === 'ADMIN' ? S.settingsAgency : S.user.agencyId;
   const s = await api('GET', `/api/notify/settings?agencyId=${agencyId}`);
   const f = { sms: h('input', { type: 'checkbox', checked: s.sms_on }), email: h('input', { type: 'checkbox', checked: s.email_on }), ussd: h('input', { type: 'checkbox', checked: s.ussd_on }),
+    ig1: h('input', { type: 'checkbox', checked: s.integrity_l1_on }), ig2: h('input', { type: 'checkbox', checked: s.integrity_l2_on }),
     days: h('input', { type: 'number', min: 0, max: 60, value: s.reminder_days }), phone: h('input', { value: s.support_phone || '', placeholder: 'e.g. 0886000000' }),
     mail: h('input', { type: 'email', value: s.support_email || '', placeholder: 'e.g. help@agency.gov.lr' }),
     sender: h('input', { value: s.sender_name || '', placeholder: s.sender, maxlength: 20 }) };
@@ -109,7 +110,8 @@ async function viewNotifySettings() {
     e.preventDefault();
     await guard(async () => {
       await api('PUT', `/api/notify/settings?agencyId=${agencyId}`, { smsOn: f.sms.checked, emailOn: f.email.checked, reminderDays: Number(f.days.value),
-        supportPhone: f.phone.value.trim(), supportEmail: f.mail.value.trim(), senderName: f.sender.value.trim(), ussdOn: f.ussd.checked, agencyId });
+        supportPhone: f.phone.value.trim(), supportEmail: f.mail.value.trim(), senderName: f.sender.value.trim(), ussdOn: f.ussd.checked,
+        ...(S.user.role === 'ADMIN' ? { integrityL1On: f.ig1.checked, integrityL2On: f.ig2.checked } : {}), agencyId });
       put(out, msg('ok', 'Settings saved. New messages use them straight away.'));
     }, out);
   };
@@ -130,6 +132,9 @@ async function viewNotifySettings() {
       fgrid(fld('Days before the due date', f.days, 'An automatic reminder goes out this many days before the due date, and another on the due date. Paid and cancelled references are never reminded.')),
       h('h3', {}, 'Shown to citizens'),
       fgrid(fld('Sender name', f.sender, `Starts every SMS, for example "${s.sender}:"`), fld('Support phone', f.phone), fld('Support email', f.mail)),
+      S.user.role === 'ADMIN' ? [h('h3', {}, 'Payroll integrity check (G2P)'),
+        toggle(f.ig1, 'Check payroll against GoPay records', 'Before approval, flag shared phone numbers, changed numbers, possible double payments and unusual amounts. Flags only.', 'shieldCheck'),
+        toggle(f.ig2, 'Verify names on the switch', 'Let the checker look up each number and compare the account holder name with the payroll name.', 'users')] : null,
       out, h('div', { class: 'actions' }, h('button', { class: 'primary btn-ic', type: 'submit' }, lucide('check'), 'Save settings'))));
 }
 
