@@ -36,8 +36,13 @@ Every brief ID, its status and its evidence: **[requirements checklist](docs/req
 
 - **One transfer per citizen payment.** The bill lookup holds the citizen's own transfer and "Confirm and pay" completes it. No lookup transfer, no second debit.
 - **Splits you can prove.** Every committed payment is split to the cent by a versioned rule, stored insert-only, and reconciled with the switch. Our reconciliation caught a real gap on the live hub.
-- **Nobody is left wondering.** Citizens get the bill, reminders and the receipt by SMS or email. Checkers are told when a batch waits for them, and makers are told how it ended. Anyone can report a problem, including the citizen from the wallet, and gets the reply where they are.
+- **Any phone can pay.** A citizen without a smartphone or internet dials a USSD code, enters the reference and confirms with the wallet PIN, through the same switch and the same checks ([USSD](#ussd-for-feature-phones)).
+- **Ghost workers get caught before the money leaves.** The checker sees shared phone numbers, changed numbers, possible double payments and unusual amounts, and can compare every payroll name with the account holder name at the switch ([integrity check](#payroll-integrity-check-ghost-workers)). It flags only; people decide.
+- **A receipt anyone can check.** The QR on each receipt opens a public page that says Valid or Not found, without personal details ([receipt verification](#receipt-verification)).
+- **Nobody is left wondering.** Citizens get the bill, reminders and the receipt by SMS or email. Checkers are told when a batch waits for them, and makers are told how it ended. Anyone can report a problem, including the citizen from the wallet, and gets the reply where they are ([notifications](#notifications-and-support)).
 - **Built for agencies without IT teams.** Upload the payroll file you already have, approve with a second officer, and get reports a ministry accountant can read.
+
+Every extra is additive and has its own switch, so the payment path the brief asks for is unchanged.
 
 ### Run it in 5 minutes
 
@@ -294,7 +299,7 @@ Screenshots: [valid](docs/evidence/Receipt%20Verification%20Valid.png), [not fou
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 54 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus 11 notification and issue tests. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 72 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check and 5 for receipt verification. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 
