@@ -122,8 +122,9 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 8. [Payroll integrity check (ghost workers)](#payroll-integrity-check-ghost-workers)
 9. [Receipt verification](#receipt-verification)
 10. [Pay codes and Pay now links](#pay-codes-and-pay-now-links)
-11. [Tests, scaling and project layout](#tests)
-12. [Known limits and open items](#known-limits-and-open-items)
+11. [Citizen phone simulator](#citizen-phone-simulator)
+12. [Tests, scaling and project layout](#tests)
+13. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -310,13 +311,25 @@ An extra beyond the brief, off unless `PAY_CODES_ENABLED=true`. It changes only 
 
 Screenshots: [messages](docs/evidence/Bill%20Messages%20With%20Pay%20Code.png), [Pay now page](docs/evidence/Pay%20Now%20Page.png), [wallet filled in](docs/evidence/Pay%20Now%20Wallet%20Filled%20In.png), [USSD direct dial](docs/evidence/USSD%20Direct%20Dial%20Pay%20Code.png).
 
+## Citizen phone simulator
+
+An extra for the demo, off unless `PHONE_SIMULATOR_ENABLED=true`. `/phone.html` (no login) is the citizen's phone, in a phone frame on a laptop or full screen on a real phone. Choose a demo SIM number (and optionally an email) and a smartphone or a basic keypad phone.
+
+- **Smartphone:** Messages, Email, Sapo Wallet and Phone apps with unread badges. New SMS and email slide down as a notification (the phone checks every 5 seconds). A Pay now link opens Sapo Wallet inside the phone with the bill filled in; the citizen still checks and confirms. A `*227*<code>#` in a message opens the dialler; USSD answers appear as pop-up dialogs. The email shows the reference and pay code, a Pay now button and the QR notice as an attachment.
+- **Basic phone:** the keypad phone with a "new message" alert on the idle screen, messages on the small screen, and "4. Messages" in the USSD menu.
+- **Same payment path.** Sapo Wallet is the existing page in a frame (allowed on the same site only, and only while the simulator is on) and the dialler runs the existing USSD session, so paying uses the same lookup, quote and transfer.
+- **Privacy.** Only the demo SIM numbers (the same list Sapo Wallet offers) can be chosen. An email is shown only when it was sent about a bill for that SIM, so typing someone else's address shows nothing. The inbox is read-only and limited to 40 calls a minute.
+- **From the portal:** "Open citizen phone" on a payment reference opens the phone for that citizen.
+
+Screenshots: [home](docs/evidence/Phone%20Simulator%20Home.png), [SMS notification](docs/evidence/Phone%20Simulator%20SMS%20Notification.png), [email](docs/evidence/Phone%20Simulator%20Email.png), [Pay now in the wallet](docs/evidence/Phone%20Simulator%20Pay%20Now%20Wallet.png), [USSD dialog](docs/evidence/Phone%20Simulator%20USSD%20Dialog.png), [basic phone SMS](docs/evidence/Phone%20Simulator%20Basic%20Phone%20SMS.png).
+
 ## Tests
 
 ```bash
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 82 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes and 2 for dates in the app's time zone. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 88 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone and 6 for the phone simulator. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 
