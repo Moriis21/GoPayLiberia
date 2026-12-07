@@ -1,0 +1,7 @@
+actor,action,details,at
+mof.maker,UPLOADED,"{""rows"":1,""fileName"":""live test team5.csv""}",2026-12-05T12:41:48.719Z
+system,VALIDATED,"{""status"":""VALIDATED"",""errorCount"":0,""fileErrors"":[],""validCount"":1}",2026-12-05T12:41:48.719Z
+mof.maker,SUBMITTED,,2026-12-05T12:41:48.751Z
+mof.checker,APPROVED,,2026-12-05T12:44:05.091Z
+mof.checker,EXECUTION_STARTED,"{""ok"":true,""lines"":[{""ndc"":""1000000.00"",""currency"":""LRD"",""position"":""0.00"",""required"":""1.00"",""available"":""1000000.00"",""shortfall"":""0.00""}]}",2026-12-05T12:44:05.107Z
+system,EXECUTION_FINISHED,"{""failed"":0,""status"":""COMPLETED"",""completed"":1}",2026-12-05T12:44:18.988Z

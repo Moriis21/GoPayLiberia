@@ -4,7 +4,7 @@
 
 Status of every requirement in the Track 1 brief. **Where to see it** points to the demo step, the screen, and the automated test (`test/e2e.test.js`, `test/unit.test.js`).
 
-Status key: **Done** means it works end to end against the built-in mock hub and is covered by a test unless noted. **Partly** means it is built but needs the provided Mojaloop environment to show it in full. **Live** means it was shown on the hackathon Mojaloop hub through Pivotal on 5 or 6 December 2026. The G2P hub screenshots named below are kept in the team's evidence folder, not in this repository.
+Status key: **Done** means it works end to end against the built-in mock hub and is covered by a test unless noted. **Partly** means it is built but needs the provided Mojaloop environment to show it in full. **Live** means it was shown on the hackathon Mojaloop hub through Pivotal between 5 and 7 December 2026. The G2P hub screenshots named below are kept in the team's evidence folder, not in this repository.
 
 ## UC-1: G2P bulk disbursement
 
@@ -21,11 +21,11 @@ Status key: **Done** means it works end to end against the built-in mock hub and
 | G2P-09 | Done (mock) · Partly (pivotal) | D-03 · upload `data/pension-arrears-OVER-LIMIT.csv` · test "G2P-E2". In pivotal mode the limit is `PIVOTAL_FUNDS_<CURRENCY>` (set it from the position shown in the hub Operation Portal) unless the central ledger API is reachable |
 | G2P-10 | Done | D-04 · Export failed records → Resubmit corrected records (linked batch; rows already paid are refused) · test "D-04" |
 | G2P-11 | Done | Batch → Records tab (status, Mojaloop code, plain-language reason) |
-| G2P-12 | Done | Batch page tiles, by-DFSP and by-status tables · test "D-03" |
+| G2P-12 | Done | Batch page tiles, by-DFSP and by-status tables · test "D-03" · Live: Live G2P Pension Run Dashboard.png (batch #6 by status and payee DFSP) |
 | G2P-13 | Done | Batch → Notifications tab (simulated SMS log at each payee DFSP). In pivotal mode the portal logs the SMS once the switch confirms the credit · test "G2P through Pivotal" |
 | G2P-14 | Done | Batch → Disbursement report (CSV / PDF) |
 | G2P-15 | Done | Batch → Reconciliation tab · test "D-04" |
-| G2P-16 | Done (mock) · Partly (pivotal) | Settlement summary screen. In pivotal mode, figures are confirmed with the switch through transferStatus (window `PIVOTAL`), or the hub reporting API when available |
+| G2P-16 | Done (mock) · Partly (pivotal) | Settlement summary screen. In pivotal mode, figures are confirmed with the switch through transferStatus (window `PIVOTAL`), or the hub reporting API when available · Live, window PIVOTAL, payer team5: wallet5 LRD 14 / 230.00 and USD 3 / 8.50, matching the switch (Live G2P Settlement By DFSP.png). One payee DFSP only (no registered number at another DFSP was given to us) |
 | G2P-17 | Done | Batch → Audit trail; the database rejects UPDATE and DELETE · test "D-04" |
 | G2P-E1 | Done (mock and live) | Row 13 of the corrected file (unregistered MSISDN) → Failed 3204. Live: batch #4 "Live exception invalid number", row 2 (70000001) failed at the hub lookup with code 3204, row 1 paid; PARTIALLY_COMPLETED (Live G2P Exception Invalid Number.png) |
 | G2P-E2 | Done (mock and live) | Over-limit batch held with required, available and shortfall. Live: batch #5 LRD 1,000,001.00 held before any transfer, short by 6.00 (Live G2P Exception Insufficient Funds.png). Do not press "Re-check funds and run" on batch #5 |
@@ -42,7 +42,11 @@ Live evidence is from the hackathon hub on 5 December 2026: citizen wallet `wall
 On 6 December 2026, after the hub error 3000 of the evening before was resolved on the hub side (by 11:08 UTC):
 - **A wallet outside our app** paid a GoPay reference: a mentor paid LRA-D-2203E2 (BIZ-REG USD 48.75) from wallet5 MSISDN 999267688 with the mentor's own tool, `01M95GMVDDSHD45C23CTK4D556`, committed 11:08:54 UTC. calculate_fee reserved the bill, credit_amount recorded it; split G 48.75, A 4.88, B 0.98, C 42.89, hub 0.21, DFSP 0.50, N 42.18; payer DFSP "Via Mojaloop hub" (correct, our app did not start it). Live P2G Mentor Payment.png.
 - **Payment B**, customs USD 10.00 (LRA-C-125158) from Sapo Wallet under customs rule version 2 (Treasury only), `01M961PYD83STDT9HY5Q6YQ2B4`: committed at the hub (transferStatus COMPLETED, possibleDispute true) but the hub's connector never sent credit_amount, so GoPay has no split for it and the reference shows UNPAID. Our reconciliation flags it (Live Reconciliation Flags Missing Credit.png). Waiting for the mentors to resend credit_amount; do not pay or cancel LRA-C-125158.
-- **Live totals:** G2P 5 payments (LRD 5.00). P2G 5 committed at the hub (LRD 2,501.00 and USD 107.50), of which 4 recorded by GoPay; 1 flagged by reconciliation.
+- **Live totals (7 December 2026, 10:25 UTC):** G2P 17 payments committed and recorded (LRD 230.00 in 14, USD 8.50 in 3), all to payee DFSP wallet5. P2G 11 committed at the hub (LRD 7,501.00 in 4, USD 237.50 in 7), of which 10 recorded by GoPay (LRD 7,501.00, USD 227.50); 1 (payment B, USD 10.00) flagged by reconciliation.
+
+On 7 December 2026 more live transactions were run (details in the README):
+- **G2P:** batches #6 to #8, December Pension Run 1 to 3 of 3 (LRD 80.00, 85.00, 60.00), and #9, December Grants (USD 8.50): 12 rows to 89898989, 181818118 and 28282828 at wallet5, all COMPLETED and reconciled with the switch.
+- **P2G:** six references paid in Sapo Wallet from three wallet5 numbers, two by scanning the notice QR: customs USD 15.00 and 30.00 (rule v2, N = G), business registration USD 25.00 and 60.00, driver's licence LRD 2,500.00 twice. Every credit_amount arrived and every split matches the rule.
 
 | ID | Status | Where to see it | Live evidence |
 | --- | --- | --- | --- |
@@ -62,10 +66,10 @@ On 6 December 2026, after the hub error 3000 of the evening before was resolved 
 | RS-06 | Done (mock and live) | `split_record` is insert-only (database trigger); Reports → split report | On the live database an UPDATE of a split row was refused: "split_record is insert-only" |
 | RS-07 | Done | Save a new rule version; earlier payments keep version 1 · tests "D-07", "RS-07 customs rule version 2 (treasury only, 100%) applies only to payments committed after it" | Each live split records rule version 1 (Live P2G Customs Split.png). LRA-C-0001 was split under customs rule v1 before the mentors' correction; v2 now applies to new customs payments (Rule Versions Customs.png). The old split is not changed. Payment B (LRA-C-125158, USD 10.00, 6 December) was committed at the hub under v2 but not yet credited to the agency, so its split (N 10.00) is not recorded yet |
 | RS-08 | Done | Reports → Transaction split report (filters + CSV) | Rows for `01M93HRTH9VZ9AE2FGFGEP30A1` and `01M93HT80X8JXGHWJVT86EXNCS` |
-| RS-09 | Done (mock and live) | Reports → Distribution report (per party, hub fees, DFSP fees per payer DFSP). Live: the payer DFSP is recorded from our citizen app when the connector does not send it; otherwise "Via Mojaloop hub" · test "payer DFSP on paid references" | Live P2G Customs Split.png (Payer DFSP wallet5). A payment our app did not start shows "Via Mojaloop hub": LRA-D-2203E2, paid by a mentor's tool (Live P2G Mentor Payment.png) |
-| RS-10 | Done (mock and live) | P2G dashboard | Live P2G Dashboard.png (LRD 2,501.00 from 2 payments, USD 48.75 from 1, balanced); Live P2G Dashboard After.png (6 December: LRD 2,501.00 from 2, USD 97.50 from 2, balanced) |
+| RS-09 | Done (mock and live) | Reports → Distribution report (per party, hub fees, DFSP fees per payer DFSP). Live: the payer DFSP is recorded from our citizen app when the connector does not send it; otherwise "Via Mojaloop hub" · test "payer DFSP on paid references" | Live P2G Customs Split.png (Payer DFSP wallet5). A payment our app did not start shows "Via Mojaloop hub": LRA-D-2203E2, paid by a mentor's tool (Live P2G Mentor Payment.png); Live P2G Distribution Report.png (7 December, per party and per payer DFSP) |
+| RS-10 | Done (mock and live) | P2G dashboard | Live P2G Dashboard.png (LRD 2,501.00 from 2 payments, USD 48.75 from 1, balanced); Live P2G Dashboard After.png (6 December: LRD 2,501.00 from 2, USD 97.50 from 2, balanced); Live P2G Collections Dashboard Busy.png (7 December: LRD 7,501.00 from 4, USD 227.50 from 6, balanced) |
 | RS-B1 | Done (mock) | Distribution screen → Execute distribution · test "RS-B1" | Not run live |
-| RS-B2 | Done | Payment notice with QR (`/api/p2g/obligations/<ref>/notice`), QR in the portal reference window, Scan QR in Sapo Wallet (camera or photo) · test "RS-B2" · P2G Payment Notice QR Mobile.png, Citizen Wallet QR Filled.png | |
+| RS-B2 | Done | Payment notice with QR (`/api/p2g/obligations/<ref>/notice`), QR in the portal reference window, Scan QR in Sapo Wallet (camera or photo) · test "RS-B2" · P2G Payment Notice QR Mobile.png, Citizen Wallet QR Filled.png | Live (7 December): LRA-D-D9DFC9 and LRA-D-502E5B paid by scanning the QR on the printed notice |
 | RS-B3 | Done (mock and live) | Reports → Reconciliation; "Demo: seed a mismatch" flags it (mock only) · test "D-08" | Live P2G Dashboard.png (collections balanced with the switch, 5 December). 6 December: a real difference caught live, payment B committed at the switch (USD 10.00, `01M961PYD83STDT9HY5Q6YQ2B4`) but not credited by the hub's connector; flagged with LRA-C-125158 (Live Reconciliation Flags Missing Credit.png) |
 | P2G-E1 | Done (mock and live) | Unknown reference · test "D-07" | Live P2G Exception Unknown Reference.png (LRA-C-9999, APP-REF-UNKNOWN, no transfer) |
 | P2G-E2 | Done (mock and live) | Reference already paid · test "D-07" | Live P2G Exception Already Paid.png |

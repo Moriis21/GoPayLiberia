@@ -205,12 +205,44 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 - Exception checks on the live hub, each refused before any transfer, with no new transfer in the hub and the reference left unpaid: unknown reference LRA-C-9999 (P2G-E1), already paid LRA-D-EB0624 (P2G-E2), wrong amount 2,499.00 on LRA-D-0002 (P2G-E3), and a domestic reference under Customs (P2G-04). Screens: Live P2G Exception Unknown Reference.png, Already Paid, Wrong Amount, Wrong Type.
 - Hub positions after the live runs: team5 LRD +2,497.00 and USD +48.75, wallet5 the exact opposite (Live P2G Hub Positions After.png). The GoPay collections dashboard balances (Live P2G Dashboard.png).
 
-**Live totals on the hackathon hub (6 December 2026, 16:24 UTC)**
+**Live totals on the hackathon hub (7 December 2026, 10:25 UTC)**
 
-| Use case | Committed at the hub | Recorded by GoPay |
-| --- | --- | --- |
-| G2P | 5 payments, LRD 5.00 (first payment, batch of 3, G2P-E1 row 1) | All 5, reconciled |
-| P2G | 5 payments: LRD 2,501.00 (2) and USD 107.50 (3) | 4 (LRD 2,501.00 and USD 97.50). 1 (payment B, USD 10.00) flagged by our reconciliation: committed at the hub, credit not received from the connector |
+| Use case | Committed at the hub | Recorded by GoPay | Payee DFSP |
+| --- | --- | --- | --- |
+| G2P | 17 payments: LRD 230.00 (14) and USD 8.50 (3) | All 17, reconciled with the switch | wallet5 (team5 pays) |
+| P2G | 11 payments: LRD 7,501.00 (4) and USD 237.50 (7) | 10: LRD 7,501.00 and USD 227.50. 1 (payment B, USD 10.00) flagged by our reconciliation: committed at the hub, credit not received from the connector | team5 (wallet5 pays) |
+
+**More live transactions (7 December 2026)**
+
+G2P, through the normal flow (mof.maker uploads, validates and submits; mof.checker approves once). The app refuses the same payee number twice in one batch, so the pension run went in three batches of three. Input files: `data/live pension run 1.csv` to `3.csv`, `data/live grants usd.csv`.
+
+| Batch | Programme | Rows | Total | Result | Pivotal transfer IDs |
+| --- | --- | --- | --- | --- | --- |
+| #6 | December Pension Run 1 of 3 | 3 | LRD 80.00 | COMPLETED 3 of 3, reconciled | `01M97ZZ718K1ZRM5C8N20YAKRC`, `01M97ZZ7156P7PHNKVAMF4CAQB`, `01M97ZZMWN6P0R6YZPDB9HR1S4` |
+| #7 | December Pension Run 2 of 3 | 3 | LRD 85.00 | COMPLETED 3 of 3, reconciled | `01M9800XF4RPXSSMQSGED869H2`, `01M9800XS221YY9YWRB9PZ3C40`, `01M9801AR9E3GN1T7G0D46W4N4` |
+| #8 | December Pension Run 3 of 3 | 3 | LRD 60.00 | COMPLETED 3 of 3, reconciled | `01M9802DT40HD3RJJWC1YVTGAV`, `01M9802DSY7J0AAHE54GSMHCTD`, `01M9802VGJ0BR2T626VD5HPZG9` |
+| #9 | December Grants (USD) | 3 | USD 8.50 | COMPLETED 3 of 3, reconciled | `01M9803WMPD7CPJKXCVSJYQZT8`, `01M9803WMM22TWNRR3SJ041A11`, `01M98047G5CP65DC8AQTSDAQGJ` |
+
+- Each batch paid 89898989, 181818118 and 28282828 at wallet5 (the official wallet5 test numbers). No failed rows.
+- Settlement summary, window PIVOTAL, payer team5 (G2P-16): wallet5 LRD 14 payments 230.00 and USD 3 payments 8.50, both matching the switch (Live G2P Settlement By DFSP.png). Batch dashboard by status and payee DFSP: Live G2P Pension Run Dashboard.png.
+- All G2P payments went to one payee DFSP (wallet5). The official files give no registered beneficiary at another DFSP (the template's `thitsawallet1` rows and the Postman example's `wallet3` number are examples, not our test data), so none was guessed.
+
+P2G, one at a time: lra.revenue issued each reference under Issue reference, and the citizen paid in Sapo Wallet as wallet5. Each credit_amount arrived within 15 seconds of the click and every split matches the rule to the cent.
+
+| Reference | Service (rule) | Amount | Wallet | Entry | Pivotal transfer ID | Split (A / B / C / hub / DFSP / N) |
+| --- | --- | --- | --- | --- | --- | --- |
+| LRA-C-EB64DD | Customs (v2, treasury only) | USD 15.00 | 181818118 | typed | `01M9807FSNX5JW7CR4JHV8V7P2` | 0 / 0 / 15.00 / 0 / 0 / 15.00 |
+| LRA-D-15EE18 | Business registration (v1) | USD 25.00 | 28282828 | typed | `01M9808RGWX761KFRCG3NJYKV3` | 2.50 / 0.50 / 22.00 / 0.11 / 0.50 / 21.39 |
+| LRA-C-7E2486 | Customs (v2, treasury only) | USD 30.00 | 28282828 | typed | `01M9809QG4VZN78TG2G665952Z` | 0 / 0 / 30.00 / 0 / 0 / 30.00 |
+| LRA-D-D9DFC9 | Business registration (v1) | USD 60.00 | 89898989 | **QR** | `01M980AVF222S6WR8HG7AN2T5A` | 6.00 / 1.20 / 52.80 / 0.26 / 0.50 / 52.04 |
+| LRA-D-9991DB | Driver's licence (v1) | LRD 2,500.00 | 89898989 | typed | `01M980BT8KANV9XSBVZW0KJNHQ` | 375.00 / 100.00 / 2,025.00 / 10.00 / 20.25 / 1,994.75 |
+| LRA-D-502E5B | Driver's licence (v1) | LRD 2,500.00 | 181818118 | **QR** | `01M980CSJS046N75FN6KB99BHC` | 375.00 / 100.00 / 2,025.00 / 10.00 / 20.25 / 1,994.75 |
+
+- Customs payments now go 100% to the treasury live (rule version 2): LRA-C-EB64DD and LRA-C-7E2486.
+- Two payments were made by scanning the QR on the printed payment notice (Scan QR, photo of the notice), the other four by typing the reference (RS-B2 live).
+- 181818118 and 28282828 paid for the first time; before they had only received.
+- Collections dashboard: LRD 7,501.00 from 4 payments and USD 227.50 from 6, both balanced (Live P2G Collections Dashboard Busy.png). Distribution report per party and per payer DFSP: Live P2G Distribution Report.png.
+- Reconciliation: LRD matches the switch; USD still shows payment B's −10.00 (below).
 
 **The hub error of 5 December was resolved on the hub side**
 - From about 22:00 UTC on 5 December, Pivotal refused citizen payments to team5 with HTTP 500, code 5000, inner code 3000 "Something went wrong", before our connector was asked for the fee (see the exception table below). Our requests did not change.
@@ -308,6 +340,7 @@ Our DFSPs are `team5` (government payer and agency collection) and `wallet5` (ci
 | Agency alias registered in the hub's account lookup (P2G-01). Live payments are directed to the agency's DFSP instead. A mentor's own wallet tool paid LRA-D-2203E2 this way on 6 December | The trainers: confirm that directed lookup is acceptable |
 | Payment B (LRA-C-125158, customs USD 10.00): committed at the hub (`01M961PYD83STDT9HY5Q6YQ2B4`, possibleDispute true) but credit_amount not received, flagged by our reconciliation (USD −10.00). Do not pay or cancel the reference | The mentors: resend credit_amount for `01M961PYD83STDT9HY5Q6YQ2B4` |
 | Hub Operation Portal screenshots of `01M95GMVDDSHD45C23CTK4D556` and `01M961PYD83STDT9HY5Q6YQ2B4` | The team |
+| A registered beneficiary at a second payee DFSP for G2P (G2P-12, G2P-16 show one payee DFSP, wallet5) | The mentors: an MSISDN at another DFSP |
 | G2P-E3 on the live hub | The mentors |
 | Refusal reasons for wallets at other DFSPs. Only our own Sapo Wallet can show the agency's reason; the hub passes on a timeout | A hub change, outside our app |
 | Settlement report from the hub | Access to the hub reporting API, if teams get it |

@@ -1,0 +1,63 @@
+{
+  "windowId": "PIVOTAL",
+  "payerFsp": "team5",
+  "lines": [
+    {
+      "payeeDfsp": "wallet5",
+      "currency": "LRD",
+      "portalCount": 14,
+      "portalValue": "230.00",
+      "hubCount": 14,
+      "hubValue": "230.00",
+      "matches": true
+    },
+    {
+      "payeeDfsp": "wallet5",
+      "currency": "USD",
+      "portalCount": 3,
+      "portalValue": "8.50",
+      "hubCount": 3,
+      "hubValue": "8.50",
+      "matches": true
+    }
+  ],
+  "matched": true,
+  "hubReport": [
+    {
+      "fspId": "team5",
+      "currency": "LRD",
+      "sentCount": 14,
+      "sentValue": "230.00",
+      "receivedCount": 2,
+      "receivedValue": "2501.00",
+      "net": "2271.00"
+    },
+    {
+      "fspId": "wallet5",
+      "currency": "LRD",
+      "sentCount": 2,
+      "sentValue": "2501.00",
+      "receivedCount": 14,
+      "receivedValue": "230.00",
+      "net": "-2271.00"
+    },
+    {
+      "fspId": "wallet5",
+      "currency": "USD",
+      "sentCount": 2,
+      "sentValue": "58.75",
+      "receivedCount": 3,
+      "receivedValue": "8.50",
+      "net": "-50.25"
+    },
+    {
+      "fspId": "team5",
+      "currency": "USD",
+      "sentCount": 3,
+      "sentValue": "8.50",
+      "receivedCount": 3,
+      "receivedValue": "107.50",
+      "net": "99.00"
+    }
+  ]
+}

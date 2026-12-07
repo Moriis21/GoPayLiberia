@@ -1,0 +1,2 @@
+row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description,failure_reason
+1,Test Payee,TP-0001,MSISDN,89898989,wallet5,1.00,LRD,GoPay live test,3102: The payment details were not accepted by the network.

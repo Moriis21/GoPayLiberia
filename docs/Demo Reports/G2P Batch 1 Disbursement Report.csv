@@ -1,0 +1,2 @@
+Row,Beneficiary,Beneficiary ID,ID type,Identifier,Payee DFSP,Amount,Currency,Transfer ID,Status,Error code,Error reason,Completed at
+1,Test Payee,TP-0001,MSISDN,89898989,wallet5,1.00,LRD,2d437776-9a9c-4879-955d-3edde8fd9b70,FAILED,3102,The payment details were not accepted by the network.,

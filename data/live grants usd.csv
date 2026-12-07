@@ -1,0 +1,4 @@
+row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description
+1,Test Payee 1,DP-01,MSISDN,89898989,wallet5,5.00,USD,December grant
+2,Test Payee 2,DP-02,MSISDN,181818118,wallet5,2.50,USD,December grant
+3,Test Payee 3,DP-03,MSISDN,28282828,wallet5,1.00,USD,December grant

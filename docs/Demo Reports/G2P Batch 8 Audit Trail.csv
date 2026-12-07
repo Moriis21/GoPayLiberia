@@ -1,0 +1,7 @@
+actor,action,details,at
+mof.maker,UPLOADED,"{""rows"":3,""fileName"":""live pension run 3.csv""}",2026-12-07T10:16:20.137Z
+mof.maker,VALIDATED,"{""status"":""VALIDATED"",""errorCount"":0,""fileErrors"":[],""validCount"":3}",2026-12-07T10:16:20.238Z
+mof.maker,SUBMITTED,,2026-12-07T10:16:20.394Z
+mof.checker,APPROVED,,2026-12-07T10:16:24.912Z
+mof.checker,EXECUTION_STARTED,"{""ok"":true,""lines"":[{""ndc"":""1000000.00"",""source"":""PIVOTAL_FUNDS_LRD setting (1000000.00, copied from the hub Operation Portal: net debit cap minus current position), minus 170.00 GoPay has sent from this app. No hub API gives this figure to the app"",""currency"":""LRD"",""position"":""170.00"",""required"":""60.00"",""available"":""999830.00"",""payerDfsp"":""team5"",""shortfall"":""0.00""}]}",2026-12-07T10:16:24.922Z
+system,EXECUTION_FINISHED,"{""failed"":0,""status"":""COMPLETED"",""completed"":3}",2026-12-07T10:16:54.382Z

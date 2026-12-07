@@ -1,0 +1,20 @@
+{
+  "counts": {
+    "submitted": 3,
+    "completed": 3,
+    "failed": 0,
+    "rejectedAtValidation": 0,
+    "inProgress": 0
+  },
+  "countsBalance": true,
+  "values": [
+    {
+      "currency": "LRD",
+      "portalCompleted": "80.00",
+      "hubCommitted": "80.00",
+      "difference": "0.00"
+    }
+  ],
+  "differences": [],
+  "matched": true
+}

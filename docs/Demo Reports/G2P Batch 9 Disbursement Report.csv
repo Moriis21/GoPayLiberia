@@ -1,0 +1,4 @@
+Row,Beneficiary,Beneficiary ID,ID type,Identifier,Payee DFSP,Amount,Currency,Transfer ID,Status,Error code,Error reason,Completed at
+1,Test Payee 1,DP-01,MSISDN,89898989,wallet5,5.00,USD,01a25001-f296-69d9-694f-acde65ebff48,COMPLETED,,,2026-12-07T10:17:24.443Z
+2,Test Payee 2,DP-02,MSISDN,181818118,wallet5,2.50,USD,01a25001-f294-10b5-cae3-03cc8040a821,COMPLETED,,,2026-12-07T10:17:24.431Z
+3,Test Payee 3,DP-03,MSISDN,28282828,wallet5,1.00,USD,01a25002-1e05-658c-56b1-0abeb2d55e12,COMPLETED,,,2026-12-07T10:17:39.426Z

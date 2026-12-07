@@ -1,0 +1,4 @@
+row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description
+1,Test Payee 1,DP-301,MSISDN,89898989,wallet5,20.00,LRD,December pension
+2,Test Payee 2,DP-302,MSISDN,181818118,wallet5,35.00,LRD,December pension
+3,Test Payee 3,DP-303,MSISDN,28282828,wallet5,5.00,LRD,December pension
