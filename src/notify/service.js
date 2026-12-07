@@ -32,7 +32,11 @@ const validEmail = v => /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,}$/.test(String
 const cleanPhone = v => (v ? String(v).replace(/[\s-]/g, '') : null);
 
 // ---------- Settings per agency (Part 5) ----------
-const DEFAULTS = { sms_on: true, email_on: true, reminder_days: 2, support_phone: null, support_email: null, sender_name: null };
+const DEFAULTS = { sms_on: true, email_on: true, ussd_on: true, reminder_days: 2, support_phone: null, support_email: null, sender_name: null };
+// USSD feature-phone payments: off unless USSD_ENABLED=true. The short code is a demo value; in production the mobile
+// network operator or USSD aggregator assigns it.
+const ussdEnabled = () => String(process.env.USSD_ENABLED || '').trim().toLowerCase() === 'true';
+const ussdCode = () => (process.env.USSD_SHORT_CODE || '*227#').trim();
 async function settings(agencyId, client = db) {
   if (!agencyId) return { ...DEFAULTS };
   const { rows: [s] } = await client.query('SELECT * FROM agency_settings WHERE agency_id=$1', [agencyId]);
@@ -40,6 +44,8 @@ async function settings(agencyId, client = db) {
   const out = { ...DEFAULTS, ...(s || {}), agency_id: Number(agencyId) };
   out.sender = plain(out.sender_name || (a && a.code) || 'GoPay');
   out.agency_name = a ? a.name : '';
+  out.ussd_enabled = ussdEnabled();
+  out.ussd_code = ussdCode();
   return out;
 }
 async function saveSettings(agencyId, body, actor) {
@@ -55,7 +61,10 @@ async function saveSettings(agencyId, body, actor) {
   await db.query(`INSERT INTO agency_settings (agency_id, sms_on, email_on, reminder_days, support_phone, support_email, sender_name, updated_at, updated_by)
     VALUES ($1,$2,$3,$4,$5,$6,$7,now(),$8) ON CONFLICT (agency_id) DO UPDATE SET sms_on=$2, email_on=$3, reminder_days=$4, support_phone=$5,
     support_email=$6, sender_name=$7, updated_at=now(), updated_by=$8`, v);
-  await audit(actor, 'NOTIFICATION_SETTINGS_CHANGED', 'agency', agencyId, { smsOn: v[1], emailOn: v[2], reminderDays: days, supportPhone: phone, supportEmail: email, senderName: sender });
+  // Only changed when the caller sends it, so older clients keep the current value.
+  if (typeof body.ussdOn === 'boolean') await db.query('UPDATE agency_settings SET ussd_on=$2 WHERE agency_id=$1', [agencyId, body.ussdOn]);
+  await audit(actor, 'NOTIFICATION_SETTINGS_CHANGED', 'agency', agencyId, { smsOn: v[1], emailOn: v[2], reminderDays: days, supportPhone: phone, supportEmail: email, senderName: sender,
+    ...(typeof body.ussdOn === 'boolean' ? { ussdOn: body.ussdOn } : {}) });
   return settings(agencyId);
 }
 
@@ -138,13 +147,26 @@ async function billMessage(o, kind, key) {
   const lead = kind === 'BILL_ISSUED' ? '' : kind === 'REMINDER_DUE' ? 'Reminder, due today: ' : 'Reminder: ';
   const sms = `${s.sender}: ${lead}${o.service_name} ${amount}${due}. Pay from any bank or mobile wallet with reference ${o.reference}.`;
   const subject = `${kind === 'BILL_ISSUED' ? 'Payment notice' : 'Payment reminder'} ${o.reference}: ${o.service_name} ${amount}`;
+  const ussd = ussdEnabled() && s.ussd_on;
+  const typeChoice = o.payment_type === 'CUSTOMS' ? '2 Customs duty' : '1 Domestic fee';
   const emailBody = [`Dear ${o.taxpayer_name},`, '',
     kind === 'BILL_ISSUED' ? `${s.agency_name || s.sender} has issued a payment notice.` : `This is a reminder that this payment is not yet received${kind === 'REMINDER_DUE' ? ' and is due today' : ''}.`, '',
     `Service: ${o.service_name}`, `Amount: ${amount}`, o.due_date ? `Due date: ${day(o.due_date)}` : null, `Reference: ${o.reference}`, '',
-    'Pay from any bank or mobile wallet: choose Pay government, then scan the QR code on the attached payment notice or type the reference.']
+    ...(ussd ? ['Ways to pay:',
+      '1. Any bank or mobile wallet app: choose Pay government and type the reference.',
+      '2. Scan the QR code on the attached payment notice with your wallet app.',
+      `3. Any phone, no internet needed: dial ${ussdCode()}, choose 1 Pay government, then ${typeChoice}, enter reference ${o.reference}, check the amount, press 1 to confirm and enter your wallet PIN.`]
+      : ['Pay from any bank or mobile wallet: choose Pay government, then scan the QR code on the attached payment notice or type the reference.'])]
     .filter(x => x !== null).join('\n');
-  return toCitizen({ agencyId: o.agency_id, phone: o.citizen_msisdn, email: o.citizen_email, sms, subject, emailBody,
+  const out = await toCitizen({ agencyId: o.agency_id, phone: o.citizen_msisdn, email: o.citizen_email, sms, subject, emailBody,
     attachment: o.alias ? `QR:GOPAY:${o.alias}:${o.reference}` : null, type: kind, itemType: 'reference', itemId: o.reference, dedupeKey: key });
+  // A second short SMS for citizens without a smartphone (bill and reminders), when the agency shows USSD steps.
+  if (ussd && o.citizen_msisdn && s.sms_on) {
+    const how = await send({ agencyId: o.agency_id, channel: 'SMS', recipient: cleanPhone(o.citizen_msisdn), type: 'USSD_HOW_TO', itemType: 'reference', itemId: o.reference,
+      dedupeKey: `${key}:ussd`, body: `${s.sender}: No smartphone? Dial ${ussdCode()}, choose 1 Pay government, enter ref ${o.reference}, confirm with your wallet PIN.` });
+    if (how) out.push(how);
+  }
+  return out;
 }
 
 async function paymentReceived(ref, key) {
@@ -291,4 +313,4 @@ function startNotifier() {
 }
 
 module.exports = { send, toUser, toUsers, toCitizen, agencyUsers, admins, settings, saveSettings, billMessage, paymentReceived, remindNow, runReminders,
-  flagMissingCredits, processEvents, startNotifier, mask, smsText, plain, money, day, validPhone, validEmail, cleanPhone, SMS_MAX };
+  flagMissingCredits, processEvents, startNotifier, ussdEnabled, ussdCode, mask, smsText, plain, money, day, validPhone, validEmail, cleanPhone, SMS_MAX };

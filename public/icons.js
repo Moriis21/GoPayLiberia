@@ -1,6 +1,7 @@
 // Line icons from Lucide (https://lucide.dev), ISC License, Copyright (c) Lucide Icons and Contributors.
 // Fixed markup only: never built from user data.
 const LUCIDE = {
+ "hash": "<line x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\" /> <line x1=\"4\" x2=\"20\" y1=\"15\" y2=\"15\" /> <line x1=\"10\" x2=\"8\" y1=\"3\" y2=\"21\" /> <line x1=\"16\" x2=\"14\" y1=\"3\" y2=\"21\" />",
  "headset": "<path d=\"M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z\" /> <path d=\"M21 16v2a4 4 0 0 1-4 4h-5\" />",
  "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />",
  "scanQr": "<path d=\"M17 12v4a1 1 0 0 1-1 1h-4\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M17 8V7\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M7 17h.01\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <rect x=\"7\" y=\"7\" width=\"5\" height=\"5\" rx=\"1\" />",

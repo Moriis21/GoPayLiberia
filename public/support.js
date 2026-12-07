@@ -5,7 +5,7 @@
 
 const CHANNEL = { SMS: ['SMS', 'smartphone'], EMAIL: ['Email', 'mail'], IN_APP: ['In-app', 'bell'] };
 const TYPE_NAMES = {
-  BILL_ISSUED: 'Bill issued', REMINDER: 'Reminder', REMINDER_DUE: 'Reminder, due today', PAYMENT_RECEIVED: 'Payment received',
+  BILL_ISSUED: 'Bill issued', USSD_HOW_TO: 'How to pay by USSD', REMINDER: 'Reminder', REMINDER_DUE: 'Reminder, due today', PAYMENT_RECEIVED: 'Payment received',
   PAYMENT_RECEIVED_AGENCY: 'Payment received (agency)', CREDIT_MISSING: 'Missing credit', BATCH_SUBMITTED: 'Waiting for approval',
   BATCH_APPROVED: 'Batch approved', BATCH_REJECTED: 'Batch rejected', BATCH_HELD: 'Batch held', BATCH_FINISHED: 'Batch finished',
   FAILED_RECORDS_READY: 'Failed records to resubmit', ISSUE_NEW: 'New issue', ISSUE_UPDATE: 'Issue update',
@@ -100,7 +100,7 @@ async function viewNotifySettings() {
   if (S.user.role === 'ADMIN' && !S.settingsAgency) S.settingsAgency = S.p2gAgency || collecting[0]?.id;
   const agencyId = S.user.role === 'ADMIN' ? S.settingsAgency : S.user.agencyId;
   const s = await api('GET', `/api/notify/settings?agencyId=${agencyId}`);
-  const f = { sms: h('input', { type: 'checkbox', checked: s.sms_on }), email: h('input', { type: 'checkbox', checked: s.email_on }),
+  const f = { sms: h('input', { type: 'checkbox', checked: s.sms_on }), email: h('input', { type: 'checkbox', checked: s.email_on }), ussd: h('input', { type: 'checkbox', checked: s.ussd_on }),
     days: h('input', { type: 'number', min: 0, max: 60, value: s.reminder_days }), phone: h('input', { value: s.support_phone || '', placeholder: 'e.g. 0886000000' }),
     mail: h('input', { type: 'email', value: s.support_email || '', placeholder: 'e.g. help@agency.gov.lr' }),
     sender: h('input', { value: s.sender_name || '', placeholder: s.sender, maxlength: 20 }) };
@@ -109,7 +109,7 @@ async function viewNotifySettings() {
     e.preventDefault();
     await guard(async () => {
       await api('PUT', `/api/notify/settings?agencyId=${agencyId}`, { smsOn: f.sms.checked, emailOn: f.email.checked, reminderDays: Number(f.days.value),
-        supportPhone: f.phone.value.trim(), supportEmail: f.mail.value.trim(), senderName: f.sender.value.trim(), agencyId });
+        supportPhone: f.phone.value.trim(), supportEmail: f.mail.value.trim(), senderName: f.sender.value.trim(), ussdOn: f.ussd.checked, agencyId });
       put(out, msg('ok', 'Settings saved. New messages use them straight away.'));
     }, out);
   };
@@ -123,6 +123,9 @@ async function viewNotifySettings() {
       h('h3', {}, 'Channels'),
       toggle(f.sms, 'SMS to citizens', 'Bill issued, reminders, payment received and issue replies by text message.', 'smartphone'),
       toggle(f.email, 'Email to citizens and staff', 'The same messages by email, with the QR payment notice. Staff with an email also get copies of their tasks.', 'mail'),
+      toggle(f.ussd, 'Show USSD instructions in notifications', s.ussd_enabled
+        ? `Bills and reminders explain how to pay from a basic phone: dial ${s.ussd_code}, enter the reference and confirm with the wallet PIN.`
+        : 'USSD is switched off on this server (USSD_ENABLED), so no USSD steps are sent.', 'hash'),
       h('h3', {}, 'Reminders'),
       fgrid(fld('Days before the due date', f.days, 'An automatic reminder goes out this many days before the due date, and another on the due date. Paid and cancelled references are never reminded.')),
       h('h3', {}, 'Shown to citizens'),

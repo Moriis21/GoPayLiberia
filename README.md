@@ -112,8 +112,9 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 4. [Run it: more options](#run-it-more-options)
 5. [Connecting to the hackathon environment (pivotal mode)](#connecting-to-the-hackathon-environment-pivotal-mode)
 6. [Notifications and support](#notifications-and-support)
-7. [Tests, scaling and project layout](#tests)
-8. [Known limits and open items](#known-limits-and-open-items)
+7. [USSD for feature phones](#ussd-for-feature-phones)
+8. [Tests, scaling and project layout](#tests)
+9. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -255,6 +256,17 @@ An extra beyond the brief. GoPay sends messages on events it already records (th
 - **Delivery:** SMS is simulated and logged. Email goes to an outbox unless `SMTP_HOST` is set in `.env` (see `.env.example`). The beneficiary SMS of G2P-13 is unchanged.
 
 Screenshots: [bill](docs/evidence/Bill%20Notification%20SMS%20and%20Email.png), [payment received](docs/evidence/Payment%20Received%20Notification.png), [checker task](docs/evidence/Checker%20Task%20Notification.png), [maker outcome](docs/evidence/Maker%20Batch%20Outcome%20Notification.png), [issue thread](docs/evidence/Issue%20Ticket%20Thread.png), [citizen report](docs/evidence/Citizen%20Report%20A%20Problem.png), [settings](docs/evidence/Notification%20Settings.png).
+
+## USSD for feature phones
+
+An extra beyond the brief, off unless `USSD_ENABLED=true`. Open `/ussd.html`: a basic-phone screen with a keypad (keyboard works too). Choose the SIM (the citizen's wallet number), dial `*227#`, then 1 Pay government, 1 Domestic fee or 2 Customs duty, enter the reference, check the agency, service, name and amount (fee 0.00), press 1 to confirm and enter the wallet PIN. Also 2 Check a bill (shows amount and status, never pays) and 3 My last receipt.
+
+- **Same payment path.** The phone calls the same citizen endpoints as Sapo Wallet (`/api/citizen/billers`, `/lookup`, `/pay`, `/release`, `/receipts`): same checks, same plain errors (shortened for the screen), same "payment received" messages. Cancel, End and the 180-second session timeout release a held transfer exactly like Sapo Wallet's Cancel.
+- **Demo code.** `*227#` is a demo short code. In production the short code is assigned by the mobile network operator or a USSD aggregator (`USSD_SHORT_CODE`).
+- **Demo PIN.** The PIN check is a demo only: set `USSD_DEMO_PIN` in your own `.env`; without it any 4 digits are accepted and the phone says "demo PIN". In production the citizen's own DFSP checks the PIN. Five wrong PINs per number lock it for 5 minutes.
+- **In the bill messages.** When USSD is on and the agency's "Show USSD instructions" setting is on (default), bills and reminders send a second short SMS ("No smartphone? Dial *227#, ...") and the email gets a "Ways to pay" section.
+
+Screenshots: [menu](docs/evidence/USSD%20Menu.png), [bill](docs/evidence/USSD%20Bill%20Confirm.png), [paid](docs/evidence/USSD%20Payment%20Successful.png), [SMS](docs/evidence/Bill%20SMS%20With%20USSD%20Instructions.png).
 
 ## Tests
 

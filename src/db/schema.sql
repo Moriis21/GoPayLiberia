@@ -365,3 +365,7 @@ CREATE TABLE IF NOT EXISTS ticket_message (
   body       TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- USSD feature-phone payments (extra). Agencies choose whether bill messages carry the USSD steps; the USSD page itself
+-- is switched on per server with USSD_ENABLED.
+ALTER TABLE agency_settings ADD COLUMN IF NOT EXISTS ussd_on BOOLEAN NOT NULL DEFAULT true;
