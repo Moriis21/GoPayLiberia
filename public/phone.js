@@ -52,6 +52,8 @@
   }
   function open(app, ...content) {
     S.app = app;
+    screenEl.dataset.app = app;
+    screenEl.querySelectorAll('.pz-ussd-wrap, .pz-full').forEach(x => x.remove());   // overlays belong to the screen they were opened on
     put(appEl, ...content);
     appEl.scrollTop = 0;
   }
@@ -202,7 +204,8 @@
     open('dialler', bar('Phone', home), h('div', { class: 'pz-dial' }, disp,
       h('div', { class: 'pz-keys' }, keys.map(([k, l]) => h('button', { type: 'button', class: 'pz-key', onclick: () => set(typed + k) }, h('b', {}, k), h('small', {}, l)))),
       h('div', { class: 'pz-dialrow' }, h('span'), h('button', { class: 'pz-call', type: 'button', 'aria-label': 'Call', onclick: call }, lucide('phone')),
-        h('button', { class: 'pz-del', type: 'button', 'aria-label': 'Delete', onclick: () => set(typed.slice(0, -1)) }, lucide('deleteLeft')))), dialog);
+        h('button', { class: 'pz-del', type: 'button', 'aria-label': 'Delete', onclick: () => set(typed.slice(0, -1)) }, lucide('deleteLeft')))));
+    screenEl.appendChild(dialog);   // covers the whole screen, not only the visible part of the keypad
   }
 
   // ---------- Notifications ----------
@@ -343,6 +346,9 @@
     $('email').onchange = e => choose({ email: e.target.value.trim().toLowerCase() });
     document.querySelectorAll('.pz-mode button').forEach(b => { b.onclick = () => choose({ mode: b.dataset.mode }); });
     choose({ msisdn: pick, email: (url.get('email') ?? was.email ?? '').trim().toLowerCase(), mode: ['smart', 'basic'].includes(url.get('mode')) ? url.get('mode') : (was.mode || 'smart') });
+    // On a real phone the simulated screen fills the space under the top bar.
+    const fit = () => document.documentElement.style.setProperty('--pz-top', `${Math.ceil(document.querySelector('.pz-top').getBoundingClientRect().height)}px`);
+    fit(); addEventListener('resize', fit);
     setInterval(poll, POLL_MS);
     setInterval(() => { if (timeEl) timeEl.textContent = clock(); basic.time(); }, 20000);
   }
