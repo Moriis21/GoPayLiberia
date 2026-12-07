@@ -14,7 +14,10 @@ function buildApp() {
   app.use(cookieParser());
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
-    res.set('X-Frame-Options', 'DENY');
+    // Sapo Wallet may be shown inside the citizen phone simulator on the same site, when the simulator is on; never by another site.
+    const inPhone = (req.path === '/citizen.html' || req.path === '/citizen') && require('./phone/routes').enabled();
+    res.set('X-Frame-Options', inPhone ? 'SAMEORIGIN' : 'DENY');
+    if (inPhone) res.set('Content-Security-Policy', "frame-ancestors 'self'");
     res.set('Referrer-Policy', 'same-origin');
     next();
   });

@@ -27,7 +27,13 @@
   const unread = (messages, lastSeenId) => messages.filter(m => m.id > (lastSeenId || 0));
   const idleAlert = n => (n > 0 ? `${n} new message${n === 1 ? '' : 's'}` : '');
   // The basic phone adds its own Messages entry to the USSD main menu.
-  const withMessages = (text, menu) => (text === menu ? `${menu}\n4. Messages` : text);
+  function withMessages(text, menu) {
+    if (text !== menu) return text;
+    const lines = menu.split('\n');
+    const exit = lines.findIndex(l => /^0\. /.test(l));
+    lines.splice(exit < 0 ? lines.length : exit, 0, '4. Messages');
+    return lines.join('\n');
+  }
   // A short label for the time a message arrived, in the app's time zone.
   function clock(v, tz) {
     const d = new Date(v);

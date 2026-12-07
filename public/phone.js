@@ -44,7 +44,7 @@
     bannerEl = h('button', { class: 'pz-banner', type: 'button', hidden: true });
     appEl = h('div', { class: 'pz-app' });
     screenEl = h('div', { class: 'pz-screen' },
-      h('div', { class: 'pz-status' }, h('span', {}, 'Network'), timeEl, h('span', { class: 'pz-icons' }, lucide('signal'), lucide('batteryFull'))),
+      h('div', { class: 'pz-status' }, timeEl, h('span', { class: 'pz-icons' }, h('small', {}, 'Network'), lucide('signal'), lucide('batteryFull'))),
       bannerEl, appEl,
       h('button', { class: 'pz-homebar', type: 'button', 'aria-label': 'Home', onclick: home }));
     put(dev, h('div', { class: 'pz-phone' }, h('div', { class: 'pz-notch' }), screenEl));
@@ -213,7 +213,7 @@
     bannerEl.onclick = () => { bannerEl.hidden = true; if (m.channel === 'SMS') thread(m.sender); else email(m); };
     bannerEl.hidden = false;
     bannerEl.classList.remove('in'); void bannerEl.offsetWidth; bannerEl.classList.add('in');
-    clearTimeout(banner.t); banner.t = setTimeout(() => { bannerEl.hidden = true; }, 6000);
+    clearTimeout(banner.t); banner.t = setTimeout(() => { bannerEl.hidden = true; }, 8000);
   }
   async function poll() {
     if (!S.msisdn) return;
@@ -226,7 +226,7 @@
     const fresh = P.unread(S.messages, S.notifiedUpTo).reverse();
     S.notifiedUpTo = Math.max(S.notifiedUpTo, top);
     if (fresh.length) {
-      if (S.mode === 'smart') banner(fresh[fresh.length - 1]); else basic.alert();
+      if (S.mode === 'smart') banner(fresh.find(m => /^(BILL|REMINDER|PAYMENT)/.test(m.type)) || fresh[0]); else basic.alert();
     }
     if (S.mode === 'smart') {
       if (S.app === 'home') home();

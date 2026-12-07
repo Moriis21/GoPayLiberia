@@ -17,7 +17,7 @@ test('phone helpers: tappable Pay now links and USSD codes, wallet address, new-
   assert.equal(P.walletUrl('89898989'), '/citizen.html?msisdn=89898989');
   assert.equal(P.idleAlert(0), ''); assert.equal(P.idleAlert(1), '1 new message'); assert.equal(P.idleAlert(3), '3 new messages');
   assert.deepEqual(P.unread([{ id: 5 }, { id: 3 }], 4), [{ id: 5 }]);
-  assert.equal(P.withMessages(MENU, MENU), `${MENU}\n4. Messages`);
+  assert.match(P.withMessages(MENU, MENU), /\n3\. My last receipt\n4\. Messages\n0\. Exit$/);
   assert.equal(P.withMessages('Enter payment reference', MENU), 'Enter payment reference');
   assert.equal(P.clock('2026-12-14T09:05:00Z', 'Africa/Monrovia'), '09:05');
 });
@@ -87,7 +87,13 @@ test('inbox shows only the chosen number\'s messages, and email only for that nu
     assert.equal((await request(app).get('/api/phone/inbox').query({ msisdn: A })).status, 404);
     assert.equal((await request(app).get('/phone.html')).status, 404);
     assert.deepEqual(ok(await request(app).get('/api/phone/config')), { enabled: false });
+    assert.equal((await request(app).get('/citizen.html')).headers['x-frame-options'], 'DENY');
   } finally { process.env.PHONE_SIMULATOR_ENABLED = 'true'; }
+  // Sapo Wallet may be framed by the phone page on the same site only; other pages never.
+  const w = await request(app).get('/citizen.html');
+  assert.equal(w.headers['x-frame-options'], 'SAMEORIGIN');
+  assert.equal(w.headers['content-security-policy'], "frame-ancestors 'self'");
+  assert.equal((await request(app).get('/index.html')).headers['x-frame-options'], 'DENY');
   assert.equal((await request(app).get('/phone.html')).status, 200);
 });
 
@@ -140,7 +146,7 @@ test('basic phone: new-message alert on the idle screen, and Messages in the men
   const api = async (method, url, body) => { const r = await request(app)[method.toLowerCase()](url).send(body); return { status: r.status, body: r.body }; };
   const s = Session({ api, msisdn: A, shortCode: '*227#', demoPin: false, store: { get: () => null, set: () => {} } });
   const menu = await s.input('*227#');
-  assert.equal(P.withMessages(menu.text, MENU).split('\n').pop(), '4. Messages');
+  assert.ok(P.withMessages(menu.text, MENU).includes('\n4. Messages\n0. Exit'));
   await s.hangup();
 });
 
