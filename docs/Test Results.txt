@@ -2,123 +2,124 @@ GoPay Liberia automated tests, run on 7 December 2026 (practice database, mock h
 Command: SKIP_LOAD_TEST=true node --env-file=.env --test --test-concurrency=1 test/*.test.js
 The 5,000-record load test (G2P-B3) was skipped in this run; its result is in load-test-result.txt.
 
-✔ D-01 register an agency and its maker and checker (2555.3724ms)
-✔ G2P-05 a new batch shows Uploaded first; only the maker validates it (112.4478ms)
-✔ D-02 bad file: every seeded error is reported on its row; corrected file validates (172.9728ms)
-✔ G2P-03 another agency cannot see the batch (89.3657ms)
-✔ D-03 maker-checker approval, execution, dashboard, notifications (595.7812ms)
-✔ D-03 batch larger than available funds is held (G2P-E2) (93.155ms)
-✔ D-04 report, reconciliation, settlement summary, audit, resubmission (351.6346ms)
-✔ G2P-B1 non-template payroll export is mapped and processed (47.164ms)
-✔ D-05 configure agency, services, fees and both split rules (293.6139ms)
-✔ P2G-E5 invalid split rule is refused with its reason (5.7101ms)
-✔ D-06 citizen at another DFSP pays a domestic and a customs reference; receipts and splits (187.6538ms)
-✔ D-07 P2G exceptions (268.1168ms)
-✔ RS-B2 payment notice with a QR code (agency alias plus reference); a cancelled reference cannot be paid (137.3257ms)
-✔ D-08 split, distribution and reconciliation reports; dashboard (66.8297ms)
-✔ RS-B1 distribution transfers go through the switch and match RS-09 (104.7527ms)
-✔ G2P-B4 API submission follows the same validation and approval flow (31.4042ms)
-﹣ G2P-B3 5,000-record batch throughput (0.1348ms) # SKIP_LOAD_TEST=true
-✔ a signed-in user changes their own password (699.1861ms)
-✔ RS-07 customs rule version 2 (treasury only, 100%) applies only to payments committed after it (99.9016ms)
-✔ name matcher: exact, reordered, initials, misspelling, different person (2718.2214ms)
-✔ setup: history of paid batches (736.2865ms)
-✔ Layer 1: each rule flags its row with the reason and the earlier batch (59.1159ms)
-✔ Layer 2: names verified on the switch, saved with the batch and audited; checker only (111.222ms)
-✔ send back: ticked rows go back to the maker through the existing Reject; audited (122.7196ms)
-✔ settings off: no flags, no name check, approve unchanged (78.3026ms)
-✔ approve still works with flags present; afterwards the switch name is kept next to the payroll name (404.2357ms)
-✔ setup: logins (3149.6432ms)
-✔ bill issued sends SMS and email with the QR notice; recipients are masked (139.5083ms)
-✔ payment received notifies the citizen and the agency (158.0907ms)
-✔ reminders: manual and automatic, never for a paid or cancelled reference (181.525ms)
-✔ batch submitted notifies the checkers (in-app and email copy) (133.1373ms)
-✔ batch outcome notifies the maker: approved, finished, failed records, rejected, held (842.2602ms)
-✔ ticket created and replied notify the other side; each agency sees only its own (152.8878ms)
-✔ citizen reports a problem from Sapo Wallet; the agency reply reaches them by SMS (112.7309ms)
-✔ settings switch channels off (138.4823ms)
-✔ reconciliation flag (committed at the switch, not credited) notifies the revenue officer (53.7767ms)
-✔ admin notification log, filterable; every message plain text, SMS under 160 (23.0232ms)
-✔ bill messages: reference first, 6-digit pay code, Pay now link, direct dial; the same code for reminders (2530.6722ms)
-✔ a long text is shortened at the start: the code and the link stay whole (0.3952ms)
-✔ QR optional: with the QR switched off the email has no QR and no attachment (114.8043ms)
-✔ payment received starts with the reference (143.0506ms)
-✔ the pay code and the Pay now page: the bill without personal data; unknown codes are not found (73.2203ms)
-✔ USSD: *227*<code># goes straight to the bill; a code also works at the reference prompt; same payment path (292.5538ms)
-✔ switched off: old messages, no code, no page, no direct dial (55.6986ms)
-✔ rate-limited: at most 30 code lookups a minute from one address (132.3089ms)
-✔ phone helpers: tappable Pay now links and USSD codes, wallet address, new-message alert, Messages in the basic menu (2554.4241ms)
-✔ inbox shows only the chosen number's messages, and email only for that number's bills (270.6654ms)
-✔ the Pay now link in the SMS opens the wallet with the right bill; paying uses the same pay endpoint (181.5486ms)
-✔ the dialler: *227*<code># from the SMS opens the right bill and pays through the same endpoint (186.2873ms)
-✔ basic phone: new-message alert on the idle screen, and Messages in the menu (91.4456ms)
-✔ rate-limited inbox: at most 40 calls a minute from one address (276.4454ms)
-✔ connector: mode, ULID and UUID conversion, wire formats (2301.3569ms)
+✔ D-01 register an agency and its maker and checker (2538.4618ms)
+✔ G2P-05 a new batch shows Uploaded first; only the maker validates it (118.0068ms)
+✔ D-02 bad file: every seeded error is reported on its row; corrected file validates (188.2225ms)
+✔ G2P-03 another agency cannot see the batch (88.9097ms)
+✔ D-03 maker-checker approval, execution, dashboard, notifications (594.7857ms)
+✔ D-03 batch larger than available funds is held (G2P-E2) (106.375ms)
+✔ D-04 report, reconciliation, settlement summary, audit, resubmission (358.9039ms)
+✔ G2P-B1 non-template payroll export is mapped and processed (45.5516ms)
+✔ D-05 configure agency, services, fees and both split rules (288.5938ms)
+✔ P2G-E5 invalid split rule is refused with its reason (6.08ms)
+✔ D-06 citizen at another DFSP pays a domestic and a customs reference; receipts and splits (198.9937ms)
+✔ D-07 P2G exceptions (271.0429ms)
+✔ RS-B2 payment notice with a QR code (agency alias plus reference); a cancelled reference cannot be paid (136.7011ms)
+✔ D-08 split, distribution and reconciliation reports; dashboard (63.745ms)
+✔ RS-B1 distribution transfers go through the switch and match RS-09 (109.8152ms)
+✔ G2P-B4 API submission follows the same validation and approval flow (31.9147ms)
+﹣ G2P-B3 5,000-record batch throughput (0.1245ms) # SKIP_LOAD_TEST=true
+✔ a signed-in user changes their own password (686.9719ms)
+✔ RS-07 customs rule version 2 (treasury only, 100%) applies only to payments committed after it (108.3541ms)
+✔ name matcher: exact, reordered, initials, misspelling, different person (2591.2196ms)
+✔ setup: history of paid batches (719.8059ms)
+✔ Layer 1: each rule flags its row with the reason and the earlier batch (52.2993ms)
+✔ Layer 2: names verified on the switch, saved with the batch and audited; checker only (120.4109ms)
+✔ send back: ticked rows go back to the maker through the existing Reject; audited (125.2267ms)
+✔ settings off: no flags, no name check, approve unchanged (79.7175ms)
+✔ approve still works with flags present; afterwards the switch name is kept next to the payroll name (360.359ms)
+✔ setup: logins (2623.7747ms)
+✔ bill issued sends SMS and email with the QR notice; recipients are masked (137.711ms)
+✔ payment received notifies the citizen and the agency (169.2382ms)
+✔ reminders: manual and automatic, never for a paid or cancelled reference (177.3741ms)
+✔ batch submitted notifies the checkers (in-app and email copy) (134.5622ms)
+✔ batch outcome notifies the maker: approved, finished, failed records, rejected, held (808.1383ms)
+✔ ticket created and replied notify the other side; each agency sees only its own (152.1779ms)
+✔ citizen reports a problem from Sapo Wallet; the agency reply reaches them by SMS (123.9246ms)
+✔ settings switch channels off (142.9811ms)
+✔ reconciliation flag (committed at the switch, not credited) notifies the revenue officer (52.2948ms)
+✔ admin notification log, filterable; every message plain text, SMS under 160 (25.1462ms)
+✔ bill messages: reference first, 6-digit pay code, Pay now link, direct dial; the same code for reminders (2668.7607ms)
+✔ a long text is shortened at the start: the code and the link stay whole (0.2693ms)
+✔ QR optional: with the QR switched off the email has no QR and no attachment (111.3966ms)
+✔ payment received starts with the reference (144.8032ms)
+✔ the pay code and the Pay now page: the bill without personal data; unknown codes are not found (79.1332ms)
+✔ USSD: *227*<code># goes straight to the bill; a code also works at the reference prompt; same payment path (307.8815ms)
+✔ switched off: old messages, no code, no page, no direct dial (47.9188ms)
+✔ rate-limited: at most 30 code lookups a minute from one address (118.4426ms)
+✔ phone helpers: tappable Pay now links and USSD codes, wallet address, new-message alert, Messages in the basic menu (2413.5693ms)
+✔ inbox shows only the chosen number's messages, and email only for that number's bills (258.0546ms)
+✔ the Pay now link in the SMS opens the wallet with the right bill; paying uses the same pay endpoint (146.7846ms)
+✔ the dialler: *227*<code># from the SMS opens the right bill and pays through the same endpoint (157.5973ms)
+✔ basic phone: new-message alert on the idle screen, and Messages in the menu (101.5082ms)
+✔ rate-limited inbox: at most 40 calls a minute from one address (295.4736ms)
+✔ portal: the phone settings carry the demo SIMs and email; issuing returns the pay code the SMS shows (85.5799ms)
+✔ connector: mode, ULID and UUID conversion, wire formats (2257.6481ms)
 [pivotal] POST /secured/sendmoney as gov-payer-dfsp: HTTP 500 {"statusCode":"3204","message":"Party not found","localeMessage":"Party not found","detailedDescription":"Party not found"}
-✔ G2P through Pivotal: signed sendmoney per record, DFSP check, unregistered party, pending then completed (615.1597ms)
-✔ G2P-09 funds check uses PIVOTAL_FUNDS when the hub admin API is not available (284.6735ms)
+✔ G2P through Pivotal: signed sendmoney per record, DFSP check, unregistered party, pending then completed (620.4258ms)
+✔ G2P-09 funds check uses PIVOTAL_FUNDS when the hub admin API is not available (297.3576ms)
 [pivotal] POST /secured/sendmoney as citizen-dfsp: HTTP 500 {"statusCode":"3204","message":"{statusCode:3204,message:APP-REF-TYPE: Reference is a domestic payment}","localeMessage":"{statusCode:3204,message:APP-REF-TYPE: Reference is a domestic payment}","detailedDescription":"{statusCode:3204,message:APP-REF-TYPE: Reference is a domestic payment}"}
 [pivotal] POST /secured/sendmoney as citizen-dfsp: HTTP 500 {"statusCode":"3204","message":"{statusCode:3204,message:APP-REF-TYPE: Reference is a domestic payment}","localeMessage":"{statusCode:3204,message:APP-REF-TYPE: Reference is a domestic payment}","detailedDescription":"{statusCode:3204,message:APP-REF-TYPE: Reference is a domestic payment}"}
 [pivotal] POST /secured/sendmoney as citizen-dfsp: HTTP 500 {"statusCode":"3204","message":"{statusCode:3204,message:APP-REF-PAID: Reference already paid on 2026-12-07}","localeMessage":"{statusCode:3204,message:APP-REF-PAID: Reference already paid on 2026-12-07}","detailedDescription":"{statusCode:3204,message:APP-REF-PAID: Reference already paid on 2026-12-07}"}
 [pivotal] POST /secured/sendmoney as citizen-dfsp: HTTP 500 {"statusCode":"3204","message":"{statusCode:3204,message:APP-REF-UNKNOWN: Reference not found}","localeMessage":"{statusCode:3204,message:APP-REF-UNKNOWN: Reference not found}","detailedDescription":"{statusCode:3204,message:APP-REF-UNKNOWN: Reference not found}"}
-[pivotal] PUT /secured/sendmoney/08A48B364MJQD4DK8ABZ6DEZGW as citizen-dfsp: HTTP 500 {"statusCode":"5000","message":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 120.00 USD}","localeMessage":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 120.00 USD}","detailedDescription":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 120.00 USD}"}
-✔ P2G through Pivotal: lookup, pay, receipt and split; then every exception (491.6103ms)
-✔ RS-04 official test set runs through the split engine line by line (117.8742ms)
-✔ the citizen sees the agency reason even when the hub only times out (unknown, paid, wrong amount, wrong type) (12106.6708ms)
-✔ payer DFSP on paid references: from the connector, from our citizen app, else "Via Mojaloop hub" (165.1171ms)
-✔ every call to Pivotal carried a valid signature (0.1843ms)
-[pivotal] transfer 0635W4WBPRFY8X9HAT6N161X5C as citizen-dfsp: ABORTED with no reason code {"currentState":"ABORTED","lastError":null}
-✔ P2G-E4 the switch stops a transfer with no reason code: plain message, nothing blamed on the payee, never paid, no split (152.5433ms)
-[pivotal] PUT /secured/sendmoney/0RNH4HXE9JV6GBZVHGQ29Z2QNA as citizen-dfsp: HTTP 500 {"statusCode":"4001","message":"Payer FSP insufficient liquidity","localeMessage":"Payer FSP insufficient liquidity","detailedDescription":"Payer FSP insufficient liquidity"}
-✔ CR-03 a failed citizen payment keeps the switch answer in the audit log (code, message, raw body) (152.4025ms)
-[pivotal] P2G LRA-D-ONE1: transfer 02K4HPRCC2BQM39S6QEFMCCWG4 started at "Find my bill", held at party confirmation
-[pivotal] P2G LRA-D-ONE1: held transfer 02K4HPRCC2BQM39S6QEFMCCWG4 accepted at "Confirm and pay": COMMITTED
-[pivotal] P2G LRA-D-CAN1: transfer 07AFMQRVBP0WZ0G56282V84DZH started at "Find my bill", held at party confirmation
-[pivotal] held transfer 07AFMQRVBP0WZ0G56282V84DZH for LRA-D-CAN1 declined (cancelled by the citizen): HTTP 200
-[pivotal] P2G LRA-D-EXP1: transfer 0C17R2VGMWQ7CXJ9NG18AQWKHB started at "Find my bill", held at party confirmation
-[pivotal] PUT /secured/sendmoney/0C17R2VGMWQ7CXJ9NG18AQWKHB as citizen-dfsp: HTTP 404 {"statusCode":"3208","message":"Transfer expired","localeMessage":"Transfer expired","detailedDescription":"Transfer expired"}
-[pivotal] P2G LRA-D-EXP1: held transfer 0C17R2VGMWQ7CXJ9NG18AQWKHB accepted at "Confirm and pay": FAILED (3208)
-[pivotal] held transfer 0C17R2VGMWQ7CXJ9NG18AQWKHB for LRA-D-EXP1 not accepted (3208): starting one fresh transfer
-[pivotal] P2G LRA-D-EXP2: transfer 0VHC6Q6PT5Q1DCHQ1PQ75EGXAJ started at "Find my bill", held at party confirmation
+[pivotal] PUT /secured/sendmoney/0GER1GCWGYVZXQTK2SZ6RYTPEF as citizen-dfsp: HTTP 500 {"statusCode":"5000","message":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 120.00 USD}","localeMessage":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 120.00 USD}","detailedDescription":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 120.00 USD}"}
+✔ P2G through Pivotal: lookup, pay, receipt and split; then every exception (476.1909ms)
+✔ RS-04 official test set runs through the split engine line by line (109.8829ms)
+✔ the citizen sees the agency reason even when the hub only times out (unknown, paid, wrong amount, wrong type) (12126.9829ms)
+✔ payer DFSP on paid references: from the connector, from our citizen app, else "Via Mojaloop hub" (163.7728ms)
+✔ every call to Pivotal carried a valid signature (0.2165ms)
+[pivotal] transfer 0S4CJ8Y7WABZ0MHZCF5G70PWX5 as citizen-dfsp: ABORTED with no reason code {"currentState":"ABORTED","lastError":null}
+✔ P2G-E4 the switch stops a transfer with no reason code: plain message, nothing blamed on the payee, never paid, no split (145.0037ms)
+[pivotal] PUT /secured/sendmoney/0C843DH9CRDWD64BGWHJM2P141 as citizen-dfsp: HTTP 500 {"statusCode":"4001","message":"Payer FSP insufficient liquidity","localeMessage":"Payer FSP insufficient liquidity","detailedDescription":"Payer FSP insufficient liquidity"}
+✔ CR-03 a failed citizen payment keeps the switch answer in the audit log (code, message, raw body) (140.319ms)
+[pivotal] P2G LRA-D-ONE1: transfer 0BF2SMWDX0M6304E2JSWZ8N156 started at "Find my bill", held at party confirmation
+[pivotal] P2G LRA-D-ONE1: held transfer 0BF2SMWDX0M6304E2JSWZ8N156 accepted at "Confirm and pay": COMMITTED
+[pivotal] P2G LRA-D-CAN1: transfer 0CDRQDZ415BNQMX5BVT0AE099M started at "Find my bill", held at party confirmation
+[pivotal] held transfer 0CDRQDZ415BNQMX5BVT0AE099M for LRA-D-CAN1 declined (cancelled by the citizen): HTTP 200
+[pivotal] P2G LRA-D-EXP1: transfer 0ZHFYNZ0K9WPZKAZMTQ1ZE4JFA started at "Find my bill", held at party confirmation
+[pivotal] PUT /secured/sendmoney/0ZHFYNZ0K9WPZKAZMTQ1ZE4JFA as citizen-dfsp: HTTP 404 {"statusCode":"3208","message":"Transfer expired","localeMessage":"Transfer expired","detailedDescription":"Transfer expired"}
+[pivotal] P2G LRA-D-EXP1: held transfer 0ZHFYNZ0K9WPZKAZMTQ1ZE4JFA accepted at "Confirm and pay": FAILED (3208)
+[pivotal] held transfer 0ZHFYNZ0K9WPZKAZMTQ1ZE4JFA for LRA-D-EXP1 not accepted (3208): starting one fresh transfer
+[pivotal] P2G LRA-D-EXP2: transfer 09ZKAAKK2H0D3TS6XRBQFTP4PC started at "Find my bill", held at party confirmation
 [pivotal] held transfer 01ZZZZZZZZZZZZZZZZZZZZZZZZ for LRA-D-EXP2 not found (expired or app restarted): starting one fresh transfer
-[pivotal] P2G LRA-D-DUP1: transfer 060T9GGVKMKVDMC9N9RH9HVC2E started at "Find my bill", held at party confirmation
-[pivotal] PUT /secured/sendmoney/060T9GGVKMKVDMC9N9RH9HVC2E as citizen-dfsp: HTTP 500 {"statusCode":"5000","message":"{statusCode:5104,message:APP-REF-PAID: Reference already paid on 1970-01-01}","localeMessage":"{statusCode:5104,message:APP-REF-PAID: Reference already paid on 1970-01-01}","detailedDescription":"{statusCode:5104,message:APP-REF-PAID: Reference already paid on 1970-01-01}"}
-[pivotal] P2G LRA-D-DUP1: held transfer 060T9GGVKMKVDMC9N9RH9HVC2E accepted at "Confirm and pay": FAILED (5000)
-[pivotal] P2G LRA-D-DIF1: transfer 0VWTC5CENG3NB0HD8GN2KSJ9FV started at "Find my bill", held at party confirmation
-[pivotal] held transfer 0VWTC5CENG3NB0HD8GN2KSJ9FV for LRA-D-DIF1 declined (payment details differ from the bill): HTTP 200
-[pivotal] PUT /secured/sendmoney/03JBMTMHEK0WN0GERSTE2NPH6F as citizen-dfsp: HTTP 500 {"statusCode":"5000","message":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 2500.00 LRD}","localeMessage":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 2500.00 LRD}","detailedDescription":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 2500.00 LRD}"}
-✔ P2G_SINGLE_TRANSFER: one Pivotal transfer per citizen payment; cancel declines it; expiry falls back to one fresh transfer (644.1963ms)
-✔ every [pivotal] line is appended to the pivotal log, with no keys, tokens or signatures (0.833ms)
-✔ time helper: calendar days stay the same day; moments are shown in APP_TIMEZONE (2422.9387ms)
-✔ a due date of 14 Dec shows as 14 Dec in every message and screen (344.6243ms)
-✔ RS-04 worked example 1 (USD 48.75) matches the brief to the cent (2.8756ms)
-✔ RS-04 worked example 2 (LRD 2,500.00) matches the brief to the cent (0.2273ms)
-✔ SP-02 half-up rounding is exact (0.975 -> 0.98, where a float would give 0.97) (0.1703ms)
-✔ RS-04 lines always add back to G across many amounts (14.1444ms)
-✔ RS-02 refuses A + B = 110% of G (0.9051ms)
-✔ RS-02 refuses a flat share above the fixed fee, and fees above C (0.3599ms)
-✔ RS-02 requires exactly one remainder party (0.2311ms)
-✔ RS-02 accepts both worked-example rules (0.4497ms)
-✔ RS-02 variable-amount payment whose fees exceed C is flagged, not split (0.311ms)
-✔ G2P-06 reports each seeded error against its row (1.1245ms)
-✔ G2P-06 control totals must match the file (0.2201ms)
-✔ RS-01 customs treasury-only rule: A, B, hub fee and DFSP commission 0, so N = G exactly (0.4895ms)
-✔ USSD pays through the same citizen endpoints as Sapo Wallet; payment received SMS follows; last receipt (2737.7699ms)
-✔ a wrong reference shows the plain error and pays nothing (27.4173ms)
-✔ Cancel, End and the 180 s timeout release the held transfer like Sapo Wallet; nothing is paid (156.7677ms)
-✔ Check a bill shows the amount and status without paying (143.7352ms)
-✔ bill and reminder messages carry the USSD steps; the agency can switch them off (176.7679ms)
-✔ USSD_ENABLED off: page reports it, PIN check is closed, no USSD steps in messages (69.4539ms)
-✔ a real receipt is Valid, with no personal data (2710.1596ms)
-✔ an unknown or malformed number is Not found (17.8042ms)
-✔ the public page and the QR code on the receipt (38.6816ms)
-✔ switched off: no page, no answers, no QR (14.1735ms)
-✔ rate-limited: at most 30 checks a minute from one address (128.6791ms)
-ℹ tests 88
+[pivotal] P2G LRA-D-DUP1: transfer 0E6NQBSD20T0H14A89K5YK7KET started at "Find my bill", held at party confirmation
+[pivotal] PUT /secured/sendmoney/0E6NQBSD20T0H14A89K5YK7KET as citizen-dfsp: HTTP 500 {"statusCode":"5000","message":"{statusCode:5104,message:APP-REF-PAID: Reference already paid on 1970-01-01}","localeMessage":"{statusCode:5104,message:APP-REF-PAID: Reference already paid on 1970-01-01}","detailedDescription":"{statusCode:5104,message:APP-REF-PAID: Reference already paid on 1970-01-01}"}
+[pivotal] P2G LRA-D-DUP1: held transfer 0E6NQBSD20T0H14A89K5YK7KET accepted at "Confirm and pay": FAILED (5000)
+[pivotal] P2G LRA-D-DIF1: transfer 0KSPV5JA7NYJ5S099RQVP8REEB started at "Find my bill", held at party confirmation
+[pivotal] held transfer 0KSPV5JA7NYJ5S099RQVP8REEB for LRA-D-DIF1 declined (payment details differ from the bill): HTTP 200
+[pivotal] PUT /secured/sendmoney/0MEXWHFRWNWY4AMPK05QEP7KN2 as citizen-dfsp: HTTP 500 {"statusCode":"5000","message":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 2500.00 LRD}","localeMessage":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 2500.00 LRD}","detailedDescription":"{statusCode:5101,message:APP-AMOUNT-MISMATCH: Amount must be 2500.00 LRD}"}
+✔ P2G_SINGLE_TRANSFER: one Pivotal transfer per citizen payment; cancel declines it; expiry falls back to one fresh transfer (610.745ms)
+✔ every [pivotal] line is appended to the pivotal log, with no keys, tokens or signatures (0.8268ms)
+✔ time helper: calendar days stay the same day; moments are shown in APP_TIMEZONE (2403.2101ms)
+✔ a due date of 14 Dec shows as 14 Dec in every message and screen (343.3278ms)
+✔ RS-04 worked example 1 (USD 48.75) matches the brief to the cent (2.7207ms)
+✔ RS-04 worked example 2 (LRD 2,500.00) matches the brief to the cent (0.2235ms)
+✔ SP-02 half-up rounding is exact (0.975 -> 0.98, where a float would give 0.97) (0.1628ms)
+✔ RS-04 lines always add back to G across many amounts (12.1495ms)
+✔ RS-02 refuses A + B = 110% of G (0.8476ms)
+✔ RS-02 refuses a flat share above the fixed fee, and fees above C (0.305ms)
+✔ RS-02 requires exactly one remainder party (0.1676ms)
+✔ RS-02 accepts both worked-example rules (0.2889ms)
+✔ RS-02 variable-amount payment whose fees exceed C is flagged, not split (0.2106ms)
+✔ G2P-06 reports each seeded error against its row (0.9046ms)
+✔ G2P-06 control totals must match the file (0.2165ms)
+✔ RS-01 customs treasury-only rule: A, B, hub fee and DFSP commission 0, so N = G exactly (0.4181ms)
+✔ USSD pays through the same citizen endpoints as Sapo Wallet; payment received SMS follows; last receipt (2676.2563ms)
+✔ a wrong reference shows the plain error and pays nothing (35.5814ms)
+✔ Cancel, End and the 180 s timeout release the held transfer like Sapo Wallet; nothing is paid (155.1547ms)
+✔ Check a bill shows the amount and status without paying (147.1065ms)
+✔ bill and reminder messages carry the USSD steps; the agency can switch them off (199.5414ms)
+✔ USSD_ENABLED off: page reports it, PIN check is closed, no USSD steps in messages (76.3553ms)
+✔ a real receipt is Valid, with no personal data (3036.6721ms)
+✔ an unknown or malformed number is Not found (16.3145ms)
+✔ the public page and the QR code on the receipt (43.4518ms)
+✔ switched off: no page, no answers, no QR (14.9787ms)
+✔ rate-limited: at most 30 checks a minute from one address (135.5415ms)
+ℹ tests 89
 ℹ suites 0
-ℹ pass 87
+ℹ pass 88
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 1
 ℹ todo 0
-ℹ duration_ms 51021.2723
+ℹ duration_ms 50471.7098
