@@ -10,12 +10,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 // ---------- Small helpers ----------
 const money = (cur, v) => `${cur} ${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-function day(v) {
-  if (!v) return '';
-  const d = v instanceof Date ? v : new Date(String(v).length === 10 ? `${v}T00:00:00Z` : v);
-  return Number.isNaN(d.getTime()) ? '' : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-}
-const isoDay = d => new Date(d).toISOString().slice(0, 10);
+// Dates in APP_TIMEZONE (default Africa/Monrovia), whatever the clock of this computer.
+const time = require('../util/time');
+const day = v => time.dayLabel(v);
+const isoDay = d => time.calendarDay(d);
 // Plain text only: no em or en dashes, no emoji, single spaces.
 const plain = t => String(t || '').replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7E\n -ÿ]/g, '').replace(/[ \t]+/g, ' ').trim();
 // An SMS must fit in one 160 character message.

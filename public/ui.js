@@ -47,7 +47,9 @@ function st(s) { return h('span', { class: `st st-${s}` }, String(s || '').repla
 function msg(kind, text) { return h('div', { class: `msg ${kind}` }, text); }
 function tile(k, v, s) { return h('div', { class: 'tile' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v), s ? h('div', { class: 's' }, s) : null); }
 function field(label, input) { return h('div', {}, h('label', {}, label), input); }
-function fmtDate(d) { return d ? new Date(d).toLocaleString() : ''; }
+// Dates and times in the app's time zone (APP_TIMEZONE from /app-tz.js, default Africa/Monrovia), not the viewer's computer.
+const APP_TZ = window.APP_TZ || 'Africa/Monrovia';
+function fmtDate(d) { return d ? new Date(d).toLocaleString(undefined, { timeZone: APP_TZ }) : ''; }
 function money(obj) { return Object.entries(obj || {}).map(([c, v]) => `${c} ${Number(v).toLocaleString(undefined, { minimumFractionDigits: 2 })}`).join(' · ') || '-'; }
 function amt(v) { return v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 

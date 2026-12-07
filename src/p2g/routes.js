@@ -204,6 +204,7 @@ r.get('/obligations/:ref/notice', rev, wrap(async (req, res) => {
       <dt>Reference</dt><dd class="mono">${esc(o.reference)}</dd>
       <dt>Agency alias</dt><dd class="mono">${esc(o.alias)}</dd>
       <dt>Amount due</dt><dd class="amt">${esc(o.currency)} ${amount}</dd>
+      ${o.due_date ? `<dt>Due date</dt><dd>${esc(require('../util/time').dayLabel(o.due_date))}</dd>` : ''}
       <dt>Status</dt><dd>${esc(o.status)}</dd>
     </dl>
     <figure>${svg}<figcaption>Scan with your wallet: Pay government, then Scan QR</figcaption></figure>
@@ -212,7 +213,7 @@ r.get('/obligations/:ref/notice', rev, wrap(async (req, res) => {
     <li>Open your mobile money or bank app and choose <b>Pay government</b>.</li>
     <li>Tap <b>Scan QR</b> and point the camera at this code, or choose ${esc(o.agency_name)}, ${typeName.toLowerCase()} and type the reference <b class="mono">${esc(o.reference)}</b>.</li>
     <li>Check the name and amount, then confirm. Keep your receipt.</li></ol></section>
-  <p class="foot">Issued ${new Date(o.created_at).toISOString().slice(0, 10)} · GoPay Liberia on the national payment switch (Mojaloop)</p>
+  <p class="foot">Issued ${require('../util/time').dayLabel(o.created_at)} · GoPay Liberia on the national payment switch (Mojaloop)</p>
   <p class="print"><button onclick="window.print()">Print notice</button></p>
 </main></body></html>`);
 }));

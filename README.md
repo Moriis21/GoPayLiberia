@@ -306,6 +306,8 @@ An extra beyond the brief, off unless `PAY_CODES_ENABLED=true`. It changes only 
 - **QR optional.** A per-agency setting, "Attach the QR payment notice to emails" (on by default). Off: the email has no QR attachment and the steps leave the QR out.
 - The SMS keeps the code and the link whole: if the text is too long, only the start is shortened.
 
+**Dates and times.** Everything people read (SMS, email, portal, receipts, payment notices, the Pay now page and USSD) is shown in one time zone, `APP_TIMEZONE` (default `Africa/Monrovia`), not the clock of the computer the app runs on. A due date is a calendar day and never moves. Stored values are unchanged.
+
 Screenshots: [messages](docs/evidence/Bill%20Messages%20With%20Pay%20Code.png), [Pay now page](docs/evidence/Pay%20Now%20Page.png), [wallet filled in](docs/evidence/Pay%20Now%20Wallet%20Filled%20In.png), [USSD direct dial](docs/evidence/USSD%20Direct%20Dial%20Pay%20Code.png).
 
 ## Tests
@@ -314,7 +316,7 @@ Screenshots: [messages](docs/evidence/Bill%20Messages%20With%20Pay%20Code.png), 
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 80 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification and 8 for pay codes. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 82 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes and 2 for dates in the app's time zone. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 

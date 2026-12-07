@@ -7,6 +7,8 @@ const config = require('../config');
 types.setTypeParser(1700, v => v);
 // BIGINT counts as numbers
 types.setTypeParser(20, v => Number(v));
+// DATE stays the calendar day it is ("2026-12-14"), not midnight on this computer's clock, which can be another day in UTC.
+types.setTypeParser(1082, v => v);
 
 const pool = new Pool({ connectionString: config.databaseUrl, max: 20 });
 

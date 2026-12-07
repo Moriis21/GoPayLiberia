@@ -103,6 +103,8 @@ function buildApp() {
     res.json(out);
   }));
 
+  // The time zone every page shows dates in (APP_TIMEZONE, default Africa/Monrovia).
+  app.get('/app-tz.js', (_req, res) => res.type('js').set('Cache-Control', 'no-cache').send(`window.APP_TZ=${JSON.stringify(require('./util/time').tz())};`));
   app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));

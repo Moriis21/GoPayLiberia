@@ -791,7 +791,7 @@ async function showReference(r) {
           h('button', { onclick: () => window.open(`/api/p2g/obligations/${encodeURIComponent(r.reference)}/notice`, '_blank', 'noopener') }, 'Open payment notice'))) : null,
       cancelBox,
       o.citizen_msisdn || o.citizen_email || o.due_date ? h('p', { class: 'small muted' }, 'Citizen contact: ',
-        [o.citizen_msisdn && `phone ending ${String(o.citizen_msisdn).slice(-4)}`, o.citizen_email && 'email on file', o.due_date && `due ${String(o.due_date).slice(0, 10)}`].filter(Boolean).join(' · ')) : null,
+        [o.citizen_msisdn && `phone ending ${String(o.citizen_msisdn).slice(-4)}`, o.citizen_email && 'email on file', o.due_date && `due ${longDate(String(o.due_date).slice(0, 10))}`].filter(Boolean).join(' · ')) : null,
       remindOut,
       h('div', { class: 'actions' },
         o.status === 'UNPAID' && (o.citizen_msisdn || o.citizen_email) && S.user.role !== 'MAKER' ? h('button', { onclick: () => guard(async () => {

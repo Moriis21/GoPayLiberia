@@ -18,12 +18,12 @@ function maskPhone(m) {
   if (d.length < 6) return d;
   return d.startsWith('231') && d.length > 9 ? `+231 ••• ••• ${d.slice(-3)}` : `•••• ${d.slice(-4)}`;
 }
-// "5 Dec 2026, 15:41". Liberia keeps UTC all year, so the time is the same as Monrovia time.
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// "5 Dec 2026, 15:41" in the app's time zone (APP_TZ, set by ui.js from /app-tz.js).
 function when(v) {
   const d = new Date(v); if (!v || Number.isNaN(d.getTime())) return '';
-  const p = n => String(n).padStart(2, '0');
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: APP_TZ, day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+  return `${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute}`;
 }
 function greeting() {
   const hr = new Date().getHours();

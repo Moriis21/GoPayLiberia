@@ -15,6 +15,8 @@
   };
   const errText = body => (body && (body.message || body.error)) || 'Something went wrong';
 
+  // The receipt day, YYYY-MM-DD, in the app's time zone (APP_TZ from /app-tz.js, default Africa/Monrovia).
+  const day = v => new Intl.DateTimeFormat('en-CA', { timeZone: root.APP_TZ || 'Africa/Monrovia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(v));
   function Session(o) {
     const st = { step: 'dial', mode: null, billers: [], choices: [], biller: null, bill: null, pinTries: 0 };
     let ended = false;
@@ -94,7 +96,7 @@
       const r = await o.api('GET', `/api/citizen/receipts/${encodeURIComponent(tid)}`);
       if (r.status !== 200) return end('Receipt not found.');
       const x = r.body;
-      return end(`Last receipt\n${x.receipt_no}\n${clean(x.agency_name)}\nRef ${x.reference}\n${cash(x.currency, x.amount)}\n${new Date(x.issued_at).toISOString().slice(0, 10)}`);
+      return end(`Last receipt\n${x.receipt_no}\n${clean(x.agency_name)}\nRef ${x.reference}\n${cash(x.currency, x.amount)}\n${day(x.issued_at)}`);
     }
 
     async function input(raw) {

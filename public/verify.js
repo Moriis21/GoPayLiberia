@@ -13,7 +13,8 @@
   const CHECK = ['M21.801 10A10 10 0 1 1 17 3.335', 'm9 11 3 3L22 4'];
   const CROSS = ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z', 'm15 9-6 6', 'm9 9 6 6'];
   const money = (cur, v) => `${cur} ${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const date = d => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
+  const date = d => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    timeZone: window.APP_TZ || 'Africa/Monrovia' });
 
   function head(ok, title) {
     const s = el('div', `state ${ok ? 'ok' : 'bad'}`);
