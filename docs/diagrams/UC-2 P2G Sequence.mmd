@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  participant Cit as Citizen app (wallet DFSP)
+  participant PV as Pivotal Connector API
+  participant Hub as IIPS hub
+  participant AC as Agency DFSP ThitsaWallet connector
+  participant BE as GoPay /pivotal-backend
+  Cit->>PV: POST /secured/sendmoney (to alias plus reference e.g. LRACUSLRAC0001, PERSON_TO_GOVERNMENT)
+  PV->>Hub: GET /parties/{type}/LRACUSLRAC0001
+  Hub->>AC: GET /parties (NATS fspiop.connector.get.parties)
+  AC->>BE: POST find_user_quote?mobile=LRACUSLRAC0001
+  BE-->>AC: taxpayer name, amount due (or 3204: unknown, wrong payment type, already paid)
+  AC-->>Hub: PUT /parties
+  Hub-->>PV: PUT /parties
+  PV-->>Cit: WAITING_FOR_PARTY_ACCEPTANCE (taxpayer name)
+  Cit->>PV: PUT /secured/sendmoney/{id} acceptParty true, amount
+  PV->>Hub: POST /quotes
+  Hub->>AC: POST /quotes (NATS post.quotes)
+  AC->>BE: POST calculate_fee {mobile, amount}
+  BE-->>AC: fee 0 and reference reserved (or refused: wrong amount, already paid)
+  AC-->>Hub: PUT /quotes/{id}
+  Hub-->>PV: PUT /quotes/{id}
+  PV-->>Cit: WAITING_FOR_QUOTE_ACCEPTANCE
+  Cit->>PV: PUT /secured/sendmoney/{id} acceptQuote true
+  PV->>Hub: POST /transfers
+  Hub->>AC: POST /transfers (NATS post.transfers)
+  AC-->>Hub: PUT /transfers/{id} (fulfil)
+  Hub->>AC: PATCH /transfers/{id} COMMITTED (NATS patch.transfers)
+  AC->>BE: POST credit_amount {mobile, amount, mojaloopTransferId}
+  Note over BE: Reference marked Paid, two receipts issued, split recorded (A, B, C, fees, N)
+  PV-->>Cit: COMPLETED, citizen receipt shown

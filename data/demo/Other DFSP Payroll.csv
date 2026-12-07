@@ -1,0 +1,4 @@
+row_no,beneficiary_name,beneficiary_id,id_type,id_value,payee_dfsp_id,amount,currency,description
+1,Team Eight Payee One,TP-8001,MSISDN,81111111,team8,2.00,LRD,Test Payroll other DFSP
+2,Team Eight Payee Two,TP-8002,MSISDN,82222222,team8,2.00,LRD,Test Payroll other DFSP
+3,Comfort Kollie,TP-8003,MSISDN,89898989,wallet5,2.00,LRD,Test Payroll other DFSP

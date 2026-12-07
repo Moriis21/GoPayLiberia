@@ -32,7 +32,7 @@ servers:
     description: The BACKEND_ENDPOINT value shared privately with the trainers. It contains an access key.
     variables:
       backendEndpoint:
-        default: https://example.ngrok-free.dev/pivotal-backend/team5/ACCESS-KEY/
+        default: https://gopay.example.org/pivotal-backend/team5/ACCESS-KEY/
 paths:
   /find_user_quote:
     post:

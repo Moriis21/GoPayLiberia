@@ -1,0 +1,23 @@
+flowchart LR
+  subgraph App["GoPay Liberia (Node.js + PostgreSQL)"]
+    G[G2P portal]
+    P[P2G service and split engine]
+    CA[Citizen app]
+    PB["/pivotal-backend<br/>find_user_quote, calculate_fee, credit_amount"]
+    PC[pivotalClient<br/>signed RS256 requests]
+  end
+  subgraph Pivotal["Pivotal (ThitsaWorks)"]
+    PO[Pivotal Connector API<br/>/secured/sendmoney, /secured/transferStatus]
+    PW[ThitsaWallet connector<br/>of the collection DFSP]
+  end
+  HUB[(IIPS Pay Na-Na hub<br/>ALS, quoting, central ledger, settlement)]
+  BEN[Payee DFSPs<br/>beneficiary wallets]
+  G --> PC
+  CA --> PC
+  P --> PC
+  PC -- "sendmoney as the payer DFSP" --> PO
+  PO -- "FSPIOP: /parties, /quotes, /transfers" --> HUB
+  HUB -- "FSPIOP" --> BEN
+  HUB -- "NATS: parties, quotes, transfers" --> PW
+  PW -- "REST" --> PB
+  PB --> P

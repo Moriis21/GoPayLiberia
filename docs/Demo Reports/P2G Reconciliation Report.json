@@ -6,18 +6,18 @@
   "lines": [
     {
       "currency": "LRD",
-      "totalG": "7501.00",
-      "hubCommitted": "7501.00",
+      "totalG": "10001.00",
+      "hubCommitted": "10001.00",
       "differenceVsHub": "0.00",
-      "distributionsPlusFees": "7501.00",
+      "distributionsPlusFees": "10001.00",
       "differenceVsG": "0.00"
     },
     {
       "currency": "USD",
-      "totalG": "227.50",
-      "hubCommitted": "237.50",
+      "totalG": "327.50",
+      "hubCommitted": "337.50",
       "differenceVsHub": "-10.00",
-      "distributionsPlusFees": "227.50",
+      "distributionsPlusFees": "327.50",
       "differenceVsG": "0.00"
     }
   ],

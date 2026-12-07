@@ -181,8 +181,10 @@ async function waitForFinalState(pivotalId, fspId) {
 // ---------- Send money ----------
 // checkParty(party) may return { errorCode, errorDescription } to decline the payee after discovery.
 // Result status: COMMITTED, FAILED, or UNKNOWN (no final answer yet: never pay it again blindly).
+// holdAtParty: stop at party confirmation without answering and return { status: 'HELD', held }, so the same
+// transfer can be resumed later with resumeSendMoney (accept) or declineHeld (decline).
 async function sendMoney({ fspId, from, to, amount, currency, note, subScenario, transactionType, homeTransactionId,
-  purpose, reference, checkParty }) {
+  purpose, reference, checkParty, holdAtParty }) {
   const body = {
     homeTransactionId: homeTransactionId || crypto.randomUUID(),
     from: { type: P.partyType, ...from, fspId },
@@ -198,11 +200,22 @@ async function sendMoney({ fspId, from, to, amount, currency, note, subScenario,
   if (r.timeout) return { status: 'UNKNOWN', errorCode: '2004', errorDescription: 'No answer from Pivotal' };
   if (r.status >= 300) return { status: 'FAILED', ...pivotalError(r.body), switchAnswer: switchAnswer('POST /secured/sendmoney', r) };
 
-  let b = r.body;
-  const pivotalId = b.transferId;
-  let party = b.to || {};
-  const entry = { pivotalId, direction: 'OUTBOUND', purpose, payerFsp: fspId, payeeFsp: party.fspId || to.fspId,
-    payeeId: to.idValue, reference, amount, currency, state: 'PENDING' };
+  const b = r.body;
+  const held = { fspId, pivotalId: b.transferId, b, party: b.to || {}, amount,
+    entry: { pivotalId: b.transferId, direction: 'OUTBOUND', purpose, payerFsp: fspId, payeeFsp: (b.to || {}).fspId || to.fspId,
+      payeeId: to.idValue, reference, amount, currency, state: 'PENDING' } };
+  if (holdAtParty && b.currentState === 'WAITING_FOR_PARTY_ACCEPTANCE') {
+    return { status: 'HELD', held, transferId: toInternalId(held.pivotalId), pivotalId: held.pivotalId, party: held.party };
+  }
+  return resumeSendMoney(held, { checkParty });
+}
+
+// Continues a transfer from the state Pivotal last reported. With partyStepFailed, a failure at party
+// confirmation is reported as { partyStepFailed: true } (nothing was quoted or moved, so a fresh transfer is safe).
+async function resumeSendMoney(held, { checkParty } = {}) {
+  const { fspId, pivotalId, amount, entry } = held;
+  let { b, party } = held;
+  let r;
   const result = extra => ({ transferId: toInternalId(pivotalId), pivotalId, party, ...extra });
 
   for (let step = 0; step < 3; step++) {
@@ -216,9 +229,12 @@ async function sendMoney({ fspId, from, to, amount, currency, note, subScenario,
       await journal(entry);
       r = await call('PUT', `/secured/sendmoney/${pivotalId}`, { fspId, body: { acceptQuote: true } });
     } else break;
+    const atParty = b.currentState === 'WAITING_FOR_PARTY_ACCEPTANCE';
+    if (r.timeout && atParty && held.fromHold) return result({ status: 'FAILED', partyStepFailed: true, errorCode: '2004', errorDescription: 'No answer from Pivotal' });
     if (r.timeout) { await journal({ ...entry, state: 'UNKNOWN' }); return result({ status: 'UNKNOWN', errorCode: '2004', errorDescription: 'No answer from Pivotal' }); }
     if (r.status >= 300) {
       const e = pivotalError(r.body);
+      if (atParty) return result({ status: 'FAILED', partyStepFailed: true, ...e, switchAnswer: switchAnswer(`PUT /secured/sendmoney/${pivotalId}`, r) });
       // A failure after the quote was accepted is confirmed with the switch before it is reported.
       if (b.currentState === 'WAITING_FOR_QUOTE_ACCEPTANCE') {
         const s = await waitForFinalState(pivotalId, fspId);
@@ -280,24 +296,66 @@ async function paymentNotice(alias, reference) {
   return o || null;
 }
 
+// ---------- Held P2G transfers (P2G_SINGLE_TRANSFER) ----------
+// "Find my bill" starts the citizen's own transfer and stops at party confirmation. The transfer waits here,
+// keyed by its Pivotal ID, until "Confirm and pay" accepts it, the citizen cancels, or it is not used in time.
+// Kept in memory: after a restart a held transfer is not found and the payment starts a fresh transfer.
+const holds = new Map();
+
+async function declineHeld(h, why) {
+  clearTimeout(h.timer);
+  holds.delete(h.held.pivotalId);
+  const r = await call('PUT', `/secured/sendmoney/${h.held.pivotalId}`, { fspId: h.held.fspId,
+    body: { acceptParty: false, amount: wireAmount(h.held.amount) } });
+  pivotalLog(`held transfer ${h.held.pivotalId} for ${h.reference} declined (${why}): ${r.timeout ? 'no answer' : `HTTP ${r.status}`}`);
+}
+
+function keepHeld(held, { payerMsisdn, alias, reference, currency }) {
+  // One held transfer per wallet and reference: a newer "Find my bill" replaces the older one.
+  for (const h of holds.values()) {
+    if (h.payerMsisdn === payerMsisdn && h.reference === reference) declineHeld(h, 'replaced by a newer lookup').catch(() => {});
+  }
+  const h = { held: { ...held, fromHold: true }, payerMsisdn, alias, reference, currency, amount: fmt(held.amount) };
+  h.timer = setTimeout(() => declineHeld(h, 'not confirmed in time').catch(() => {}), P.holdSeconds * 1000);
+  h.timer.unref?.();
+  holds.set(held.pivotalId, h);
+  pivotalLog(`P2G ${reference}: transfer ${held.pivotalId} started at "Find my bill", held at party confirmation`);
+}
+
+// The citizen cancelled or left the screen: decline the held transfer (nothing was quoted or moved).
+async function releaseHold(holdId, payerMsisdn) {
+  const h = holds.get(String(holdId || ''));
+  if (!h || (payerMsisdn && h.payerMsisdn !== String(payerMsisdn))) return { released: false };
+  await declineHeld(h, 'cancelled by the citizen');
+  return { released: true };
+}
+
 // ---------- Discovery ----------
-// Pivotal has no lookup only call: the lookup is a sendmoney that is declined at party acceptance,
-// so nothing is quoted, reserved or moved.
-async function lookupParty({ idType, idValue, subIdValue }) {
+// Pivotal has no lookup only call: the lookup is a sendmoney stopped at party acceptance, so nothing is quoted,
+// reserved or moved. For a P2G bill with P2G_SINGLE_TRANSFER and the paying wallet known, that transfer is the
+// citizen's payment itself: it is held for "Confirm and pay" (holdId). Otherwise it is declined at once.
+async function lookupParty({ idType, idValue, subIdValue, payerMsisdn }) {
   const citizenFsp = process.env.CITIZEN_DFSP_ID;
   if (idType === 'BUSINESS' && subIdValue) {
     const target = await collectionTarget(idValue);
     if (!target) return { ok: false, errorCode: '3204', errorDescription: 'APP-REF-UNKNOWN: Unknown agency alias' };
     const notice = await paymentNotice(idValue, subIdValue);
+    const hold = P.singleTransfer && !!payerMsisdn && !!notice;
+    const reference = String(subIdValue).trim().toUpperCase();
     const r = await sendMoney({
-      fspId: citizenFsp, from: { idType: 'MSISDN', idValue: wireId(P.lookupMsisdn) },
+      fspId: citizenFsp, from: { idType: 'MSISDN', idValue: wireId(hold ? payerMsisdn : P.lookupMsisdn) },
       to: { idType: P.referenceIdType, idValue: p2gWireId(idValue, subIdValue), fspId: target.collection_dfsp_id },
       amount: notice?.amount_due || '1', currency: notice?.currency || 'USD',
-      subScenario: P.p2gSubScenario, transactionType: P.p2gTransactionType, purpose: 'P2G',
+      subScenario: P.p2gSubScenario, transactionType: P.p2gTransactionType, purpose: 'P2G', reference,
+      ...(hold ? { note: `Government payment ${reference}`, holdAtParty: true } : {}),
       checkParty: () => ({ errorCode: 'LOOKUP_ONLY', errorDescription: 'Lookup only' }),
     });
-    if (r.errorCode !== 'LOOKUP_ONLY') return { ok: false, errorCode: r.errorCode || '3204', errorDescription: r.errorDescription };
-    return { ok: true, fspId: r.party.fspId || target.collection_dfsp_id, name: partyName(r.party),
+    let holdId = null;
+    if (r.status === 'HELD') {
+      keepHeld(r.held, { payerMsisdn: String(payerMsisdn), alias: idValue, reference, currency: notice.currency });
+      holdId = r.pivotalId;
+    } else if (r.errorCode !== 'LOOKUP_ONLY') return { ok: false, errorCode: r.errorCode || '3204', errorDescription: r.errorDescription };
+    return { ok: true, fspId: r.party.fspId || target.collection_dfsp_id, name: partyName(r.party), holdId,
       extensions: notice ? { agencyName: notice.agency_name, serviceCode: notice.service_code, serviceName: notice.service_name,
         paymentType: notice.payment_type, amountDue: fmt(notice.amount_due), currency: notice.currency,
         feeMode: notice.fee_mode, reference: notice.reference } : {} };
@@ -364,7 +422,7 @@ async function disburse({ payerFsp, payerName, payer, records }, onResult) {
 }
 
 // ---------- P2G citizen payment and RS-B1 distribution ----------
-async function transfer({ payerFsp, payer, payee, amount, currency, note }) {
+async function transfer({ payerFsp, payer, payee, amount, currency, note, holdId }) {
   let to, subScenario, transactionType, purpose, reference;
   if (payee.idType === 'BUSINESS' && payee.idSubValue) {
     const target = await collectionTarget(payee.idValue);
@@ -376,7 +434,31 @@ async function transfer({ payerFsp, payer, payee, amount, currency, note }) {
     to = { idType: payee.idType, idValue: wireId(payee.idValue), ...(payee.fspId ? { fspId: payee.fspId } : {}) };
     subScenario = P.distributionSubScenario; transactionType = 'TRANSFER'; purpose = 'DISTRIBUTION';
   }
-  const t = await sendMoney({ fspId: payerFsp, from: { idType: payer.idType, idValue: wireId(payer.idValue) }, to,
+  let t = null;
+  // One transfer per payment: accept the transfer held by "Find my bill" when it is the same payment.
+  const h = purpose === 'P2G' && holdId ? holds.get(String(holdId)) : null;
+  if (h) {
+    clearTimeout(h.timer);
+    holds.delete(h.held.pivotalId);
+    const same = h.held.fspId === payerFsp && h.payerMsisdn === String(payer.idValue) && h.reference === reference
+      && wireId(h.alias) === wireId(payee.idValue) && h.currency === currency && h.amount === fmt(amount);
+    if (same) {
+      t = await resumeSendMoney(h.held);
+      pivotalLog(`P2G ${reference}: held transfer ${h.held.pivotalId} accepted at "Confirm and pay": ${t.status}${t.errorCode ? ` (${t.errorCode})` : ''}`);
+      // The agency's own refusal (APP-...: already paid, wrong amount, wrong type) is final: a fresh transfer would
+      // only be refused again. Anything else at party confirmation (expired, no answer) gets one fresh transfer.
+      if (t.partyStepFailed && !/APP-[A-Z-]+:/.test(t.errorDescription || '')) {
+        // Expired or refused at party confirmation: nothing was quoted or moved. One fresh transfer, no other retry.
+        pivotalLog(`held transfer ${h.held.pivotalId} for ${reference} not accepted (${t.errorCode}): starting one fresh transfer`);
+        t = null;
+      }
+    } else {
+      await declineHeld(h, 'payment details differ from the bill');
+    }
+  } else if (purpose === 'P2G' && holdId) {
+    pivotalLog(`held transfer ${holdId} for ${reference} not found (expired or app restarted): starting one fresh transfer`);
+  }
+  if (!t) t = await sendMoney({ fspId: payerFsp, from: { idType: payer.idType, idValue: wireId(payer.idValue) }, to,
     amount, currency, note, subScenario, transactionType, purpose, reference });
   if (t.status === 'COMMITTED') return { status: 'COMMITTED', transferId: t.transferId, payeeFsp: t.party?.fspId || to.fspId, completedAt: t.completedAt };
   return { status: 'FAILED', transferId: t.transferId, pivotalId: t.pivotalId, errorCode: t.errorCode, switchAnswer: t.switchAnswer,
@@ -445,6 +527,6 @@ async function settlementReport(windowId) {
     net: fmt(a.receivedValue.minus(a.sentValue)) }));
 }
 
-module.exports = { mode: 'pivotal', lookupParty, getLiquidity, disburse, transfer, settlementWindows, hubTransfers, settlementReport,
+module.exports = { mode: 'pivotal', lookupParty, getLiquidity, disburse, transfer, settlementWindows, hubTransfers, settlementReport, releaseHold,
   // used by the inbound backend and the tests
   journal, toInternalId, ulidToUuid, uuidToUlid, wireId, p2gWireId, wireAmount, VIRTUAL_WINDOW, transferStatusRaw };

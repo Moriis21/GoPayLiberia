@@ -1,0 +1,4 @@
+Row,Beneficiary,Beneficiary ID,ID type,Identifier,Payee DFSP,Amount,Currency,Transfer ID,Status,Error code,Error reason,Completed at
+1,Comfort Kollie,TP-1001,MSISDN,89898989,wallet5,10.00,LRD,01a2506f-4b99-fde6-a4bd-cb73be50acc9,COMPLETED,,,2026-12-07T12:16:54.723Z
+2,James Doe,TP-1002,MSISDN,181818118,wallet5,15.00,LRD,01a2506f-4b96-253e-d961-fd24023b308d,COMPLETED,,,2026-12-07T12:16:54.700Z
+3,Mary Sumo,TP-1003,MSISDN,28282828,wallet5,20.00,LRD,01a2506f-86b6-7b04-e12e-26f8ff1bc438,COMPLETED,,,2026-12-07T12:17:09.579Z

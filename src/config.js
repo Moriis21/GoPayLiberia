@@ -60,6 +60,12 @@ const config = {
     distributionSubScenario: process.env.PIVOTAL_DISTRIBUTION_SUBSCENARIO || 'BUSINESS_TO_BUSINESS',
     g2pTransactionType: process.env.PIVOTAL_G2P_TRANSACTION_TYPE || 'TRANSFER',
     p2gTransactionType: process.env.PIVOTAL_P2G_TRANSACTION_TYPE || 'PAYMENT',
+    // P2G_SINGLE_TRANSFER=false (default): the flow proven on the live hub (a lookup transfer declined on purpose,
+    // then a second transfer to pay). true: "Find my bill" starts the citizen's transfer and holds it at party
+    // confirmation; "Confirm and pay" accepts that same transfer, so one payment is one Pivotal transfer.
+    singleTransfer: String(process.env.P2G_SINGLE_TRANSFER ?? 'false').trim().toLowerCase() === 'true',
+    // Seconds a held transfer waits for "Confirm and pay" before the app declines it
+    holdSeconds: Number(process.env.P2G_HOLD_SECONDS || 180),
     // Funds the government may disburse per currency (G2P-09) when the hub admin API is not reachable
     funds: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^PIVOTAL_FUNDS_[A-Z]{3}$/.test(k))
       .map(([k, v]) => [k.slice(-3), v])),
@@ -67,7 +73,7 @@ const config = {
     // sent after this time are taken off them. Without it, every GoPay payment is taken off.
     fundsAt: process.env.PIVOTAL_FUNDS_AT || '',
     // Optional comma separated list of addresses allowed to call /pivotal-backend
-    // Optional secret path segment the connector must use (recommended behind a tunnel such as ngrok)
+    // Optional secret path segment the connector must use (recommended behind a public tunnel or proxy)
     backendToken: process.env.PIVOTAL_BACKEND_TOKEN || '',
     backendAllowIps: (process.env.PIVOTAL_BACKEND_ALLOW_IPS || '').split(',').map(x => x.trim()).filter(Boolean),
   },

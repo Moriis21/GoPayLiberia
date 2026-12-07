@@ -4,6 +4,8 @@
 
 These diagrams render on GitHub and in most Markdown viewers that support Mermaid. They match sections 3 and 8 of the Track 1 specification.
 
+Images and sources are also in [diagrams](diagrams): [complete architecture](diagrams/Architecture.png), [architecture on Pivotal](diagrams/Architecture%20Pivotal.png), [UC-1 G2P sequence](diagrams/UC-1%20G2P%20Sequence.png) and [UC-2 P2G sequence](diagrams/UC-2%20P2G%20Sequence.png), each Pivotal diagram with its `.mmd` source.
+
 The hackathon environment is reached through Pivotal, so the two **Pivotal** sequence diagrams below are the ones used in the live demo. The SDK adapter diagrams further down describe the alternative `sdk` mode.
 
 ## Architecture in the hackathon environment (pivotal mode)

@@ -1,0 +1,3 @@
+actor,action,details,at
+mof.maker,UPLOADED,"{""rows"":6,""fileName"":""Live Demo Bad File.csv""}",2026-12-07T15:58:41.030Z
+mof.maker,VALIDATED,"{""status"":""VALIDATION_ERRORS"",""errorCount"":5,""fileErrors"":[""LRD total in file is 50.00 but the control total is 0.00"",""USD total in file is 0.00 but the control total is 50.00""],""validCount"":1}",2026-12-07T16:00:22.292Z

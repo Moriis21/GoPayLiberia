@@ -11,10 +11,8 @@ Start GovPay.cmd
 Start GoPay Live.cmd
 logs/
 
-# Hub screenshots kept in the team evidence folder, not in the repository
-docs/App Screens/Live Batch Hub Positions.png
-docs/App Screens/Live Batch Hub Transfer List.jpg
-docs/App Screens/Live Payment Hub Positions.png
-docs/App Screens/Live Payment Hub Transfer Details.jpg
-docs/App Screens/Live Payment Hub Transfer List.jpg
-docs/App Screens/Live Payment team5 Pivotal Dashboard.jpg
+# Local only: debugging captures and probes, films, working screenshots
+dbg*.png
+probe/
+*.mp4
+*.pptx

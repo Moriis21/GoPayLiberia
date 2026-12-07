@@ -3,12 +3,21 @@
   "payerFsp": "team5",
   "lines": [
     {
+      "payeeDfsp": "team8",
+      "currency": "LRD",
+      "portalCount": 2,
+      "portalValue": "4.00",
+      "hubCount": 2,
+      "hubValue": "4.00",
+      "matches": true
+    },
+    {
       "payeeDfsp": "wallet5",
       "currency": "LRD",
-      "portalCount": 14,
-      "portalValue": "230.00",
-      "hubCount": 14,
-      "hubValue": "230.00",
+      "portalCount": 21,
+      "portalValue": "322.00",
+      "hubCount": 21,
+      "hubValue": "322.00",
       "matches": true
     },
     {
@@ -26,38 +35,47 @@
     {
       "fspId": "team5",
       "currency": "LRD",
-      "sentCount": 14,
-      "sentValue": "230.00",
-      "receivedCount": 2,
-      "receivedValue": "2501.00",
-      "net": "2271.00"
+      "sentCount": 23,
+      "sentValue": "326.00",
+      "receivedCount": 5,
+      "receivedValue": "10001.00",
+      "net": "9675.00"
     },
     {
       "fspId": "wallet5",
       "currency": "LRD",
-      "sentCount": 2,
-      "sentValue": "2501.00",
-      "receivedCount": 14,
-      "receivedValue": "230.00",
-      "net": "-2271.00"
+      "sentCount": 5,
+      "sentValue": "10001.00",
+      "receivedCount": 21,
+      "receivedValue": "322.00",
+      "net": "-9679.00"
     },
     {
       "fspId": "wallet5",
       "currency": "USD",
-      "sentCount": 2,
-      "sentValue": "58.75",
+      "sentCount": 7,
+      "sentValue": "288.75",
       "receivedCount": 3,
       "receivedValue": "8.50",
-      "net": "-50.25"
+      "net": "-280.25"
     },
     {
       "fspId": "team5",
       "currency": "USD",
       "sentCount": 3,
       "sentValue": "8.50",
-      "receivedCount": 3,
-      "receivedValue": "107.50",
-      "net": "99.00"
+      "receivedCount": 8,
+      "receivedValue": "337.50",
+      "net": "329.00"
+    },
+    {
+      "fspId": "team8",
+      "currency": "LRD",
+      "sentCount": 0,
+      "sentValue": "0.00",
+      "receivedCount": 2,
+      "receivedValue": "4.00",
+      "net": "4.00"
     }
   ]
 }

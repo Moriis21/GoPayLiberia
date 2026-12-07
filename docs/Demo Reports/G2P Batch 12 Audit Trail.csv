@@ -1,0 +1,7 @@
+actor,action,details,at
+mof.maker,UPLOADED,"{""rows"":3,""fileName"":""api""}",2026-12-07T15:44:46.167Z
+mof.maker,VALIDATED,"{""status"":""VALIDATED"",""errorCount"":0,""fileErrors"":[],""validCount"":3}",2026-12-07T15:44:46.182Z
+mof.maker,SUBMITTED,,2026-12-07T15:46:04.212Z
+mof.checker,APPROVED,,2026-12-07T15:46:04.315Z
+mof.checker,EXECUTION_STARTED,"{""ok"":true,""lines"":[{""ndc"":""1000000.00"",""source"":""PIVOTAL_FUNDS_LRD setting (1000000.00, copied from the hub Operation Portal: net debit cap minus current position), minus 320.00 GoPay has sent from this app. No hub API gives this figure to the app"",""currency"":""LRD"",""position"":""320.00"",""required"":""6.00"",""available"":""999680.00"",""payerDfsp"":""team5"",""shortfall"":""0.00""}]}",2026-12-07T15:46:04.331Z
+system,EXECUTION_FINISHED,"{""failed"":0,""status"":""COMPLETED"",""completed"":3}",2026-12-07T15:46:30.282Z

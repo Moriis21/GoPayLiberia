@@ -53,18 +53,27 @@ r.get('/billers', wrap(async (_req, res) => {
 
 // Step 4: validate the reference through discovery (GET /parties/BUSINESS/{alias}/{reference}).
 r.post('/lookup', wrap(async (req, res) => {
-  const { alias, reference } = req.body;
+  const { alias, reference, msisdn } = req.body;
   if (!alias || !reference) throw new HttpError(400, 'Choose the payment type and enter the reference');
   const ref = String(reference).trim().toUpperCase();
   const since = Date.now();
-  const p = await ml.lookupParty({ idType: 'BUSINESS', idValue: alias, subIdValue: ref }, config.sdk.citizenOutboundUrl);
+  // With the paying wallet known, the Pivotal connector holds the citizen's own transfer for "Confirm and pay".
+  const p = await ml.lookupParty({ idType: 'BUSINESS', idValue: alias, subIdValue: ref, payerMsisdn: msisdn ? String(msisdn) : undefined },
+    config.sdk.citizenOutboundUrl);
   if (!p.ok) return res.status(422).json({ ok: false, ...explain(withPayeeReason(p, alias, ref, since), true) });
-  res.json({ ok: true, alias, reference: ref, taxpayerName: p.name, payeeFsp: p.fspId, ...p.extensions });
+  res.json({ ok: true, alias, reference: ref, taxpayerName: p.name, payeeFsp: p.fspId, ...p.extensions, ...(p.holdId ? { holdId: p.holdId } : {}) });
+}));
+
+// "Cancel", "Back" or leaving the bill screen: decline the transfer held by "Find my bill" (nothing moves).
+r.post('/release', wrap(async (req, res) => {
+  const { holdId, msisdn } = req.body || {};
+  if (!holdId || typeof ml.releaseHold !== 'function') return res.json({ released: false });
+  res.json(await ml.releaseHold(holdId, msisdn));
 }));
 
 // Step 5: confirm and pay (POST /quotes, POST /transfers through the switch).
 r.post('/pay', wrap(async (req, res) => {
-  const { msisdn, alias, reference, amount, currency, paymentType } = req.body;
+  const { msisdn, alias, reference, amount, currency, paymentType, holdId } = req.body;
   if (!msisdn || !alias || !reference || !currency) throw new HttpError(400, 'Missing payment details');
   if (!isValidAmount(String(amount))) throw new HttpError(400, 'Enter a valid amount');
   const acct = await citizenAccount(msisdn);
@@ -73,7 +82,7 @@ r.post('/pay', wrap(async (req, res) => {
   const since = Date.now();   // so the payee side can record the payer DFSP even if the connector does not pass it
   const t = await ml.transfer({ payerFsp: acct.fspId, payer: { idType: 'MSISDN', idValue: msisdn },
     payee: { idType: 'BUSINESS', idValue: alias, idSubValue: ref }, amount: fmt(amount), currency,
-    note: `Government payment ${ref}`, extensions: { paymentReference: ref, paymentType: paymentType || '' } });
+    note: `Government payment ${ref}`, extensions: { paymentReference: ref, paymentType: paymentType || '' }, holdId: holdId || undefined });
   if (t.status !== 'COMMITTED') {
     forgetExpectedPayer(ref);
     // Keep the switch's own answer: the screen shows a plain message, support needs the original (CR-03).

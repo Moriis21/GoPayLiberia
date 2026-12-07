@@ -1,0 +1,7 @@
+Row,Beneficiary,Beneficiary ID,ID type,Identifier,Payee DFSP,Amount,Currency,Transfer ID,Status,Error code,Error reason,Completed at
+1,Comfort Kollie,TP-1001,MSISDN,89898989,wallet5,10.00,LRD,,VALIDATED,,,
+2,,TP-1002,MSISDN,181818118,wallet5,15.00,LRD,,REJECTED_AT_VALIDATION,,Beneficiary name is missing,
+3,Mary Sumo,TP-1003,MSISDN,2828-ABC,wallet5,20.00,LRD,,REJECTED_AT_VALIDATION,,"Identifier format: mobile number must be 8 to 15 digits, optionally starting with +",
+4,Peter Flomo,TP-1004,MSISDN,89898989,wallet5,12.555,LRD,,REJECTED_AT_VALIDATION,,Amount must be greater than zero with no more than two decimals; Duplicate identifier: also on row 1,
+5,Grace Toe,TP-1005,MSISDN,181818118,wallet5,8.00,EUR,,REJECTED_AT_VALIDATION,,"Currency ""EUR"" is not allowed (USD or LRD); Duplicate identifier: also on row 2",
+6,Samuel Kpan,TP-1006,MSISDN,28282828,bank9,5.00,LRD,,REJECTED_AT_VALIDATION,,"Payee DFSP ""bank9"" is not connected to the switch",

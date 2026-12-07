@@ -165,7 +165,8 @@ function enterRef(error, note) {
     busy(submit, 'Checking…');
     put(out, statusBox('Checking the reference…'));
     try {
-      C.bill = await api('POST', '/api/citizen/lookup', { alias: biller.alias, reference: ref.value });
+      releaseBill();
+      C.bill = await api('POST', '/api/citizen/lookup', { alias: biller.alias, reference: ref.value, msisdn: C.account.msisdn });
       confirmBill();
     } catch (err) { unbusy(submit); fail(err.body?.message || err.message); }
   };
@@ -292,6 +293,17 @@ function scanQr() {
 }
 
 // Step 3: check the bill the hub returned, then confirm and pay.
+// The bill's transfer is held at the switch until "Confirm and pay". Leaving the bill without paying declines it.
+function releaseBill() {
+  const b = C.bill;
+  if (!b || !b.holdId || b.released) return;
+  b.released = true;
+  const body = JSON.stringify({ holdId: b.holdId, msisdn: C.account && C.account.msisdn });
+  if (navigator.sendBeacon) navigator.sendBeacon('/api/citizen/release', new Blob([body], { type: 'application/json' }));
+  else fetch('/api/citizen/release', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
+}
+window.addEventListener('pagehide', releaseBill);
+
 function confirmBill() {
   const b = C.bill;
   const fixed = b.feeMode === 'FIXED';
@@ -303,8 +315,10 @@ function confirmBill() {
     busy(payBtn, 'Paying…');
     put(out, statusBox('Sending payment through Pay Na-Na…'));
     try {
+      const holdId = b.released ? undefined : b.holdId;
+      b.released = true;   // the held transfer is used by this payment (or replaced by one fresh transfer), never twice
       const r = await api('POST', '/api/citizen/pay', { msisdn: C.account.msisdn, alias: b.alias, reference: b.reference, amount: amount.value,
-        currency: b.currency, paymentType: b.paymentType });
+        currency: b.currency, paymentType: b.paymentType, holdId });
       receipt(r);
     } catch (err) {
       put(payBtn, payBtn.dataset.label); payBtn.disabled = true;   // stays off until "Try again"
@@ -317,7 +331,8 @@ function confirmBill() {
   };
   payBtn.onclick = pay;
   const agency = cleanName(b.agencyName);
-  screen({ back: () => enterRef(), title: 'Pay government', body: [
+  const leave = () => { releaseBill(); enterRef(); };
+  screen({ back: leave, title: 'Pay government', body: [
     steps(3), h('h1', {}, 'Check and confirm'),
     h('section', { class: 'sw-bill', 'aria-label': 'Bill' },
       h('div', { class: 'head' },
@@ -331,7 +346,7 @@ function confirmBill() {
         h('div', {}, h('dt', {}, 'Agency'), h('dd', {}, agency)),
         h('div', {}, h('dt', {}, 'Reference'), h('dd', { class: 'mono' }, b.reference)),
         h('div', {}, h('dt', {}, 'Fee'), h('dd', {}, `${b.currency} 0.00`)))),
-    h('div', { class: 'sw-actions' }, payBtn, h('button', { class: 'btn ghost', type: 'button', onclick: () => enterRef() }, 'Cancel')),
+    h('div', { class: 'sw-actions' }, payBtn, h('button', { class: 'btn ghost', type: 'button', onclick: leave }, 'Cancel')),
     out,
     h('details', { class: 'sw-test' }, h('summary', {}, 'Test options'),
       h('label', {}, tamper, `Test only: let me change the amount${fixed ? ' (this is a fixed fee)' : ''}`), amount),

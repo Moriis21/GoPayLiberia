@@ -1,0 +1,35 @@
+sequenceDiagram
+  autonumber
+  participant Portal as GoPay portal
+  participant PV as Pivotal Connector API
+  participant Hub as IIPS hub
+  participant Payee as Payee DFSP
+  Portal->>PV: POST /secured/sendmoney (from gov payer DFSP, to MSISDN, amount, GOVERNMENT_TO_PERSON)
+  PV->>Hub: GET /parties/MSISDN/{id}
+  Hub->>Payee: GET /parties/MSISDN/{id}
+  Payee-->>Hub: PUT /parties/MSISDN/{id} (name, fspId)
+  Hub-->>PV: PUT /parties/MSISDN/{id}
+  PV-->>Portal: WAITING_FOR_PARTY_ACCEPTANCE (party name and DFSP)
+  alt Party DFSP differs from the file
+    Portal->>PV: PUT /secured/sendmoney/{id} acceptParty false
+    Note over Portal: Record Failed: APP-DFSP-MISMATCH
+  else Party matches
+    Portal->>PV: PUT /secured/sendmoney/{id} acceptParty true, amount
+    PV->>Hub: POST /quotes
+    Hub->>Payee: POST /quotes
+    Payee-->>Hub: PUT /quotes/{id}
+    Hub-->>PV: PUT /quotes/{id}
+    PV-->>Portal: WAITING_FOR_QUOTE_ACCEPTANCE
+    Portal->>PV: PUT /secured/sendmoney/{id} acceptQuote true
+    PV->>Hub: POST /transfers
+    Hub->>Payee: POST /transfers
+    Payee-->>Hub: PUT /transfers/{id} (COMMITTED)
+    Hub-->>PV: PUT /transfers/{id}
+    Hub->>Payee: PATCH /transfers/{id} (commit notification)
+    PV-->>Portal: COMPLETED (or PENDING)
+    opt PENDING or no answer
+      Portal->>PV: GET /secured/transferStatus/{id} (signed GET, until COMPLETED or ABORTED)
+    end
+    Note over Portal: Record Completed, beneficiary SMS logged (G2P-13)
+  end
+  Note over Portal,PV: Reconciliation and settlement summary confirm each transfer with GET /secured/transferStatus/{id}

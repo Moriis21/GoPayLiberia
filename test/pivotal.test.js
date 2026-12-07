@@ -108,6 +108,8 @@ pivotal.put('/secured/sendmoney/:id', async (req, res) => {
   const t = transfers[req.params.id];
   if (!t || t.body.from.fspId !== src) return fail(res, 404, '3208', 'Transfer not found');
   if ('acceptParty' in req.body) {
+    // A transfer that waited too long at party confirmation is gone (test switch: stats.expireHeld)
+    if (req.body.acceptParty && stats.expireHeld === t.id) { t.state = 'ABORTED'; return fail(res, 404, '3208', 'Transfer expired'); }
     if (!req.body.acceptParty) { t.state = 'ABORTED'; return res.json({ transferId: t.id, currentState: 'ABORTED' }); }
     if (t.party.fspId === 'agency-dfsp') {
       const r = await backend('agency-dfsp', 'calculate_fee', null, { mobile: t.body.to.idValue, amount: Number(req.body.amount) });
@@ -423,6 +425,97 @@ test('CR-03 a failed citizen payment keeps the switch answer in the audit log (c
   assert.equal(ab.details.errorCode, 'APP-HUB-ABORTED');
   assert.equal(ab.details.switchAnswer.body.currentState, 'ABORTED');
   assert.doesNotMatch(JSON.stringify(rows[0].details), /BEGIN|PRIVATE|signature/i);
+});
+
+test('P2G_SINGLE_TRANSFER: one Pivotal transfer per citizen payment; cancel declines it; expiry falls back to one fresh transfer', async () => {
+  const config = require('../src/config');
+  const wasSingle = config.pivotal.singleTransfer;
+  config.pivotal.singleTransfer = true;
+  try {
+  const rev = await login('lra.revenue');
+  const dl = ok(await rev.get('/api/p2g/services')).find(s => s.payment_type === 'DOMESTIC' && s.fee_mode === 'FIXED');
+  const issue = async reference => ok(await rev.post('/api/p2g/obligations').send({ serviceId: dl.id, taxpayerName: 'Single Transfer Test', reference }), 201).reference;
+  const c = request(app);
+  const msisdn = '231555000001';
+  const posts = ref => stats.sent.filter(b => b.to.idValue === ml.p2gWireId('LRA-DOM', ref)).length;
+  const lookup = async ref => ok(await c.post('/api/citizen/lookup').send({ alias: 'LRA-DOM', reference: ref, msisdn }));
+  const pay = (ref, holdId, amount = dl.fixed_amount) => c.post('/api/citizen/pay').send({ msisdn, alias: 'LRA-DOM', reference: ref, amount, currency: dl.currency, holdId });
+  const status = async ref => (await db.query('SELECT status FROM payment_obligation WHERE reference=$1', [ref])).rows[0].status;
+
+  // 1. One transfer per payment: "Find my bill" starts the citizen's own transfer, "Confirm and pay" completes that one.
+  const one = await issue('LRA-D-ONE1');
+  const bill = await lookup(one);
+  assert.ok(bill.holdId, 'the bill carries the held transfer');
+  assert.equal(bill.taxpayerName, 'Single Transfer Test');
+  assert.equal(transfers[bill.holdId].state, 'WAITING_FOR_PARTY_ACCEPTANCE', 'held, not declined');
+  assert.equal(transfers[bill.holdId].body.from.idValue, msisdn, 'started from the paying wallet');
+  assert.equal(await status(one), 'UNPAID', 'holding the transfer does not reserve the reference');
+  const paid = ok(await pay(one, bill.holdId));
+  assert.ok(paid.receipt);
+  assert.equal(paid.transferId, ml.toInternalId(bill.holdId), 'paid on the same transfer');
+  assert.equal(transfers[bill.holdId].state, 'COMPLETED');
+  assert.equal(posts(one), 1, 'exactly one sendmoney for the payment');
+  assert.equal(Object.values(transfers).filter(t => t.body.to.idValue === ml.p2gWireId('LRA-DOM', one) && t.state === 'ABORTED').length, 0, 'no declined lookup');
+  assert.equal(await status(one), 'PAID');
+  const logged = fs.readFileSync(pivotalLogFile, 'utf8').split(/\r?\n/).filter(l => l.includes(one));
+  assert.equal(logged.length, 2, logged.join('\n'));
+  assert.ok(logged[0].includes(`transfer ${bill.holdId} started`) && logged[1].includes(`held transfer ${bill.holdId} accepted at "Confirm and pay": COMMITTED`));
+
+  // 2. Cancel (or leaving the screen) declines the held transfer; nothing is reserved or paid.
+  const cancel = await issue('LRA-D-CAN1');
+  const held = (await lookup(cancel)).holdId;
+  assert.deepEqual(ok(await c.post('/api/citizen/release').send({ holdId: held, msisdn })), { released: true });
+  assert.equal(transfers[held].state, 'ABORTED');
+  assert.deepEqual(ok(await c.post('/api/citizen/release').send({ holdId: held, msisdn })), { released: false }, 'declined once only');
+  assert.equal(await status(cancel), 'UNPAID');
+  assert.equal(posts(cancel), 1);
+
+  // 3. The held transfer expired at the switch: one fresh transfer, no other retry.
+  const exp = await issue('LRA-D-EXP1');
+  const gone = (await lookup(exp)).holdId;
+  stats.expireHeld = gone;
+  const p3 = ok(await pay(exp, gone));
+  stats.expireHeld = null;
+  assert.notEqual(p3.transferId, ml.toInternalId(gone));
+  assert.equal(posts(exp), 2, 'the held transfer and exactly one fresh transfer');
+  assert.equal(await status(exp), 'PAID');
+  // Not found at all (app restarted or held too long): also one fresh transfer.
+  const lost = await issue('LRA-D-EXP2');
+  await lookup(lost);
+  const p4 = ok(await pay(lost, '01ZZZZZZZZZZZZZZZZZZZZZZZZ'));
+  assert.ok(p4.receipt);
+  assert.equal(posts(lost), 2);
+
+  // The agency refuses the held transfer itself (here: paid in the meantime): that answer is final, no fresh transfer.
+  const dup = await issue('LRA-D-DUP1');
+  const h3 = (await lookup(dup)).holdId;
+  await db.query("UPDATE payment_obligation SET status='PAID' WHERE reference=$1", [dup]);
+  const r3 = await pay(dup, h3);
+  assert.equal(r3.status, 422); assert.equal(r3.body.appCode, 'APP-REF-PAID');
+  assert.equal(posts(dup), 1, 'no second transfer after the agency refused');
+
+  // 4. Paying a different amount than the bill: the held transfer is declined and one fresh transfer carries the
+  // new amount (here the agency refuses it, exactly as before).
+  const diff = await issue('LRA-D-DIF1');
+  const h4 = (await lookup(diff)).holdId;
+  const r4 = await pay(diff, h4, '1.00');
+  assert.equal(r4.status, 422); assert.equal(r4.body.appCode, 'APP-AMOUNT-MISMATCH');
+  assert.equal(transfers[h4].state, 'ABORTED');
+  assert.equal(posts(diff), 2);
+  assert.equal(await status(diff), 'UNPAID');
+
+  // 5. P2G_SINGLE_TRANSFER=false keeps the earlier flow: the lookup transfer is declined at once, then a second one pays.
+  config.pivotal.singleTransfer = false;
+  {
+    const old = await issue('LRA-D-OLD1');
+    const b5 = await lookup(old);
+    assert.equal(b5.holdId, undefined);
+    const p5 = ok(await pay(old, undefined));
+    assert.ok(p5.receipt);
+    assert.equal(posts(old), 2);
+    assert.equal(Object.values(transfers).filter(t => t.body.to.idValue === ml.p2gWireId('LRA-DOM', old) && t.state === 'ABORTED').length, 1);
+  }
+  } finally { config.pivotal.singleTransfer = wasSingle; }
 });
 
 test('every [pivotal] line is appended to the pivotal log, with no keys, tokens or signatures', () => {
