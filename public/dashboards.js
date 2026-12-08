@@ -54,7 +54,7 @@
       p === 0 && t.kind !== 'pct' ? `${text} in the previous period` : `${text} vs previous period`);
   }
   const tiles = (list, cur) => h('div', { class: 'kpis' }, list.map(t => h('div', { class: 'kpi' },
-    h('div', { class: 'kpi-k' }, t.label), h('div', { class: 'kpi-v' }, show(t.value, t.kind, cur)), delta(t), t.sub ? h('div', { class: 'kpi-s' }, t.sub) : null)));
+    h('div', { class: 'kpi-k' }, t.label), h('div', { class: 'kpi-v' }, show(t.value, t.kind, t.currency || cur)), delta(t), t.sub ? h('div', { class: 'kpi-s' }, t.sub) : null)));
   const card = (title, ...body) => h('section', { class: 'dcard' }, h('h3', {}, title), body);
 
   // ---------- sections ----------
@@ -285,4 +285,6 @@
   X.view(/^\/dashboard$/, viewDashboard, 'dashboards');
   X.navItem({ roles: ['MAKER', 'CHECKER', 'REVENUE_ADMIN', 'ADMIN'], feature: 'dashboards', first: true, link: ['#/dashboard', 'My dashboard', 'dashboard'] });
   window.DashboardKeyLabel = keyLabel;   // for tests
+  // Shared with the page dashboards and the audit log page.
+  window.GoDash = { tiles, card, reportButton, keyLabel, PERIODS, words, STATUS_COLOR, PALETTE, fmtMoney, dayText };
 })();

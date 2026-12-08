@@ -375,4 +375,5 @@ function isEmpty(o) {
   return !any && !(o.treasury?.byRule.length) && !(o.audit?.channels.length);
 }
 
-module.exports = { period, forUser, CURRENCIES, splitTotals, p2gKpis, g2pKpis };
+module.exports = { period, forUser, CURRENCIES, splitTotals, p2gKpis, g2pKpis,
+  buckets, bucketSql, fill, tile, where, scopeOf, money, pct, n, pickCurrency, g2pCharts, checkerDashboard, makerDashboard };

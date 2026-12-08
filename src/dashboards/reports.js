@@ -17,12 +17,19 @@ const ROLES = {
   outstanding: ['REVENUE_ADMIN', 'ADMIN'],
   'split-by-rule': ['REVENUE_ADMIN', 'ADMIN'],
   reconciliation: ['REVENUE_ADMIN', 'ADMIN'],
+  users: ['ADMIN'],
+  'report-downloads': ['REVENUE_ADMIN', 'ADMIN'],
 };
+// Reports that belong to the page dashboards: offered only when PAGE_DASHBOARDS_ENABLED is true.
+const PAGE_ONLY = new Set(['users', 'report-downloads']);
+const pageOn = () => String(process.env.PAGE_DASHBOARDS_ENABLED ?? 'false').trim().toLowerCase() === 'true';
+const offered = k => !PAGE_ONLY.has(k) || pageOn();
 const TITLES = {
   'g2p-batches': 'G2P batch summary', 'g2p-records': 'G2P record detail', approvals: 'Approvals log',
   'p2g-collections': 'P2G collections', outstanding: 'Outstanding bills', 'split-by-rule': 'Revenue split by rule', reconciliation: 'Reconciliation',
+  users: 'Users and sign-ins', 'report-downloads': 'Report downloads',
 };
-const reportsFor = role => Object.keys(ROLES).filter(k => ROLES[k].includes(role)).map(k => ({ key: k, title: TITLES[k] }));
+const reportsFor = role => Object.keys(ROLES).filter(k => offered(k) && ROLES[k].includes(role)).map(k => ({ key: k, title: TITLES[k] }));
 
 // Columns: [key, header, kind]; kind money columns are totalled per currency.
 const COLS = {
@@ -43,6 +50,9 @@ const COLS = {
     ['hub_fee', 'Hub fee', 'money'], ['dfsp_fee', 'DFSP fee', 'money'], ['treasury_share', 'N treasury', 'money']],
   reconciliation: [['agency', 'Agency'], ['kind', 'Line'], ['currency', 'Currency'], ['reference', 'Reference'], ['issue', 'Issue or check'],
     ['portal', 'GoPay', 'money'], ['hub', 'Switch', 'money'], ['difference', 'Difference', 'money'], ['transfer_id', 'Transfer ID']],
+  users: [['username', 'Username'], ['full_name', 'Name'], ['role', 'Role'], ['agency', 'Agency'], ['status', 'Status'], ['created_at', 'Created', 'time'],
+    ['logins', 'Sign-ins in period', 'int'], ['failed_logins', 'Failed sign-ins in period', 'int'], ['last_login', 'Last sign-in', 'time']],
+  'report-downloads': [['at', 'Time', 'time'], ['actor', 'By'], ['agency', 'Agency'], ['report', 'Report'], ['format', 'Format'], ['rows', 'Rows', 'int'], ['filters', 'Filters']],
 };
 
 const scope = (user, q) => (user.role === 'ADMIN' ? (q.agencyId ? Number(q.agencyId) : null) : Number(user.agencyId));
@@ -149,6 +159,25 @@ async function rowsFor(key, user, q, P) {
     }
     return out;
   }
+  if (key === 'users') {
+    const { rows } = await db.query(
+      `SELECT u.username, u.full_name, u.role, COALESCE(a.code, 'Hub operator') AS agency, CASE WHEN u.active THEN 'Active' ELSE 'Disabled' END AS status, u.created_at,
+              COUNT(l.id) FILTER (WHERE l.action = 'LOGIN_SUCCESS' AND l.at >= $1 AND l.at < $2)::int AS logins,
+              COUNT(l.id) FILTER (WHERE l.action = 'LOGIN_FAILED' AND l.at >= $1 AND l.at < $2)::int AS failed_logins,
+              MAX(l.at) FILTER (WHERE l.action = 'LOGIN_SUCCESS') AS last_login
+         FROM app_user u LEFT JOIN agency a ON a.id = u.agency_id LEFT JOIN activity_log l ON l.actor = u.username AND l.category = 'login'
+        GROUP BY u.id, a.code ORDER BY u.username`, p);
+    return rows;
+  }
+  if (key === 'report-downloads') {
+    const w = where('u.agency_id', ag, p);
+    const { rows } = await db.query(
+      `SELECT a.at, a.actor, COALESCE(ag.code, '') AS agency, a.entity_id AS report, upper(a.details->>'format') AS format, (a.details->>'rows')::int AS rows,
+              COALESCE((SELECT string_agg(key || '=' || value, ' ') FROM jsonb_each_text(a.details->'filters')), '') AS filters
+         FROM audit_log a LEFT JOIN app_user u ON u.username = a.actor LEFT JOIN agency ag ON ag.id = u.agency_id
+        WHERE a.action = 'REPORT_DOWNLOADED' AND ${w} AND a.at >= $1 AND a.at < $2 ORDER BY a.at DESC LIMIT 20000`, p);
+    return rows.map(r => ({ ...r, report: TITLES[r.report] || (r.report === 'audit-log' ? 'Audit log' : r.report) }));
+  }
   throw new HttpError(404, 'Unknown report');
 }
 
@@ -175,7 +204,7 @@ function display(v, kind) {
 }
 
 async function build(key, user, q) {
-  if (!ROLES[key]) throw new HttpError(404, 'Unknown report');
+  if (!ROLES[key] || !offered(key)) throw new HttpError(404, 'Unknown report');
   if (!ROLES[key].includes(user.role)) throw new HttpError(403, 'This report is not available for your role');
   const P = await period(q);
   const rows = await rowsFor(key, user, q, P);

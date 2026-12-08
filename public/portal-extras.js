@@ -3,6 +3,8 @@
 //   MANUAL_BATCH_ENABLED  - "Create batch" for makers (batch-create.js)
 //   DASHBOARDS_ENABLED    - one dashboard per role (dashboards.js)
 //   REPORTS_ENABLED       - "Download report" on dashboards and lists (dashboards.js)
+//   PAGE_DASHBOARDS_ENABLED - a dashboard strip on the main pages (page-dashboards.js)
+//   AUDIT_LOG_UI_ENABLED  - the Audit log page and bill or batch timelines (audit-log.js)
 // With all three off nothing is added and the portal works as before.
 (function () {
   const views = [];
