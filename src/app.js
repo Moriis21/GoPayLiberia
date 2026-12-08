@@ -28,6 +28,12 @@ function buildApp() {
   if (ml.mode === 'pivotal') app.use('/pivotal-backend', require('./p2g/pivotalBackendRoutes'));
 
   app.use(auth.authenticate);
+  // Full audit log (AUDIT_LOG_UI_ENABLED): observers only, they record after the fact and never hold up a request.
+  const activity = require('./activity/hooks');
+  app.use(activity.sessionWatch);
+  app.use('/api/auth', activity.authWatch);
+  app.use(activity.portalWatch);
+  app.use(activity.receiptWatch);
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
   app.post('/api/auth/login', wrap(async (req, res) => {
@@ -52,7 +58,10 @@ function buildApp() {
   // Optional portal features (each off unless set to true): which ones the portal should show.
   const flag = k => String(process.env[k] ?? 'false').trim().toLowerCase() === 'true';
   app.get('/api/features', auth.requireRole(), (_req, res) => res.json({ manualBatch: flag('MANUAL_BATCH_ENABLED'),
-    dashboards: flag('DASHBOARDS_ENABLED'), reports: flag('REPORTS_ENABLED') }));
+    dashboards: flag('DASHBOARDS_ENABLED'), reports: flag('REPORTS_ENABLED'),
+    ...(flag('PAGE_DASHBOARDS_ENABLED') ? { pageDashboards: true } : {}), ...(flag('AUDIT_LOG_UI_ENABLED') ? { auditLog: true } : {}) }));
+  app.use('/api/audit-log', require('./activity/routes').api);              // "Audit log" page (AUDIT_LOG_UI_ENABLED)
+  app.use('/api/page-dashboards', require('./dashboards/pages').router);    // dashboard strip on each main page (PAGE_DASHBOARDS_ENABLED)
   app.use('/api/g2p/portal-batches', require('./g2p/portalBatch').router);
   app.use('/api/dashboards', require('./dashboards/routes').dashboards);   // role dashboards (DASHBOARDS_ENABLED)
   app.use('/api/reports', require('./dashboards/routes').reports);         // report downloads (REPORTS_ENABLED)   // Create batch in the portal (MANUAL_BATCH_ENABLED)
@@ -63,7 +72,8 @@ function buildApp() {
   const support = require('./notify/routes');
   app.use('/api/citizen', require('./p2g/officialReceipt').observePay);   // notes the payment channel for the official receipt
   app.use('/api/citizen', require('./p2g/officialReceipt').citizenApi);
-  app.use('/api/citizen', require('./phone/flow').watch);   // "How it works" panel: only observes lookup and pay
+  app.use('/api/citizen', require('./phone/flow').watch);
+  app.use('/api/citizen', activity.paymentWatch);   // audit log: lookup, amount check, confirm, transfer, result (only observes)   // "How it works" panel: only observes lookup and pay
   app.use('/api/citizen', support.citizen);   // report a problem and support contacts (Sapo Wallet)
   app.use('/api/citizen', require('./p2g/citizenRoutes'));
   app.use('/api/notify', support.notify);

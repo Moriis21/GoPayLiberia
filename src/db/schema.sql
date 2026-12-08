@@ -430,3 +430,29 @@ CREATE INDEX IF NOT EXISTS obligation_agency_created_idx ON payment_obligation(a
 CREATE INDEX IF NOT EXISTS obligation_agency_paid_idx ON payment_obligation(agency_id, paid_at);
 CREATE INDEX IF NOT EXISTS audit_log_action_at_idx ON audit_log(action, at);
 CREATE INDEX IF NOT EXISTS message_created_idx ON message(created_at);
+-- Full audit log (AUDIT_LOG_UI_ENABLED): sign-ins, failed sign-ins, payment steps before money moves and other actions the
+-- audit_log does not already hold. Insert-only, like audit_log and the split records. Never holds passwords, PINs or tokens.
+CREATE TABLE IF NOT EXISTS activity_log (
+  id         BIGSERIAL PRIMARY KEY,
+  at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actor      TEXT NOT NULL,
+  role       TEXT,
+  agency_id  INT,
+  action     TEXT NOT NULL,
+  category   TEXT NOT NULL,
+  entity     TEXT,
+  entity_id  TEXT,
+  result     TEXT NOT NULL DEFAULT 'success',
+  reason     TEXT,
+  channel    TEXT,
+  ip         TEXT,
+  details    JSONB
+);
+CREATE INDEX IF NOT EXISTS activity_log_at_idx ON activity_log(at);
+CREATE INDEX IF NOT EXISTS activity_log_entity_idx ON activity_log(entity, entity_id);
+CREATE INDEX IF NOT EXISTS activity_log_actor_idx ON activity_log(actor, at);
+CREATE INDEX IF NOT EXISTS activity_log_action_idx ON activity_log(action, at);
+CREATE INDEX IF NOT EXISTS audit_log_at_idx ON audit_log(at);
+CREATE INDEX IF NOT EXISTS audit_log_entity_idx ON audit_log(entity, entity_id);
+DROP TRIGGER IF EXISTS activity_log_ro ON activity_log;
+CREATE TRIGGER activity_log_ro BEFORE UPDATE OR DELETE ON activity_log FOR EACH ROW EXECUTE FUNCTION forbid_change();
