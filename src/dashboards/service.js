@@ -323,7 +323,7 @@ async function treasury(P, cur) {
       recCache.set(key, r);
     }
     if (r.error) { gaps.push({ agency: ag.code, issue: 'Reconciliation could not run', detail: r.error.slice(0, 200) }); continue; }
-    for (const d of r.v.differences) gaps.push({ agency: ag.code, issue: d.issue, reference: d.reference, transferId: d.transferId,
+    for (const d of r.v.differences) if (!d.currency || d.currency === cur) gaps.push({ agency: ag.code, currency: d.currency || null, issue: d.issue, reference: d.reference, transferId: d.transferId,
       portalAmount: d.portalAmount || null, hubAmount: d.hubAmount || null,
       kind: /not recorded by the collection service/.test(d.issue) ? 'MISSING_CREDIT' : /no committed transfer/.test(d.issue) ? 'NO_SWITCH_TRANSFER' : 'AMOUNT_DIFFERS' });
   }

@@ -88,11 +88,11 @@ async function reconcile(q, agency) {
   const differences = [];
   for (const s of splits) {
     const h = byId[s.transfer_id];
-    if (!h) differences.push({ transferId: s.transfer_id, reference: s.reference, issue: 'Split recorded but no committed transfer at the switch', portalAmount: fmt(s.gross) });
-    else if (!D(h.amount).eq(s.gross)) differences.push({ transferId: s.transfer_id, reference: s.reference, issue: 'Amount differs', portalAmount: fmt(s.gross), hubAmount: h.amount });
+    if (!h) differences.push({ transferId: s.transfer_id, reference: s.reference, issue: 'Split recorded but no committed transfer at the switch', portalAmount: fmt(s.gross), currency: s.currency });
+    else if (!D(h.amount).eq(s.gross)) differences.push({ transferId: s.transfer_id, reference: s.reference, issue: 'Amount differs', portalAmount: fmt(s.gross), hubAmount: h.amount, currency: s.currency });
   }
   for (const h of hub) if (!splitIds.has(h.transferId))
-    differences.push({ transferId: h.transferId, reference: h.extensions?.paymentReference || h.payeeId, issue: 'Committed at the switch but not recorded by the collection service', hubAmount: h.amount });
+    differences.push({ transferId: h.transferId, reference: h.extensions?.paymentReference || h.payeeId, issue: 'Committed at the switch but not recorded by the collection service', hubAmount: h.amount, currency: h.currency });
 
   const cur = {};
   const acc = (c, k, v) => { (cur[c] ||= { gross: D(0), hub: D(0), distributed: D(0) })[k] = cur[c][k].plus(v); };

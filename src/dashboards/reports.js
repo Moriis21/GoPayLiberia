@@ -143,7 +143,7 @@ async function rowsFor(key, user, q, P) {
         out.push({ agency: a.code, kind: 'Totals', currency: l.currency, issue: 'Distributions plus fees against G', portal: l.distributionsPlusFees,
           hub: l.totalG, difference: l.differenceVsG });
       }
-      for (const d of r.differences) out.push({ agency: a.code, kind: 'Difference', currency: '', reference: d.reference, issue: d.issue,
+      for (const d of r.differences) if (!cur(q) || !d.currency || d.currency === cur(q)) out.push({ agency: a.code, kind: 'Difference', currency: d.currency || '', reference: d.reference, issue: d.issue,
         portal: d.portalAmount ?? '', hub: d.hubAmount ?? '', difference: '', transfer_id: d.transferId });
       if (!r.lines.length && !r.differences.length) out.push({ agency: a.code, kind: 'Totals', issue: 'No collections in this period' });
     }
