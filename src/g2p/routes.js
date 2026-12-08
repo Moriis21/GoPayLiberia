@@ -58,7 +58,7 @@ r.get('/batches', agencyUser, wrap(async (req, res) => {
   if (req.user.role !== 'ADMIN') { p.push(req.user.agencyId); cond = 'WHERE b.agency_id=$1'; }
   const { rows } = await db.query(
     `SELECT b.id, b.agency_id, a.code AS agency_code, b.parent_batch_id, b.programme, b.period, b.status, b.status_message,
-            b.control_count, b.control_totals, b.created_by, b.created_at, b.submitted_by, b.decided_by, b.scheduled_at,
+            b.control_count, b.control_totals, b.created_by, b.created_at, b.submitted_by, b.decided_by, b.scheduled_at, b.source,
             (SELECT COUNT(*)::int FROM batch_record r WHERE r.batch_id=b.id AND r.status='COMPLETED') AS completed,
             (SELECT COUNT(*)::int FROM batch_record r WHERE r.batch_id=b.id AND r.status='FAILED') AS failed
        FROM batch b JOIN agency a ON a.id=b.agency_id ${cond} ORDER BY b.id DESC LIMIT 200`, p);

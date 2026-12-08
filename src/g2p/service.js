@@ -242,4 +242,4 @@ function startScheduler() {
 }
 
 module.exports = { BATCH, getBatch, createBatch, validateUploaded, excludeInvalid, submit, decide, fundsCheck, startExecution, retryHeld,
-  execute, finalize, startScheduler, knownDfsps };
+  execute, finalize, startScheduler, knownDfsps, getAgency };

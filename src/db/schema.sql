@@ -408,3 +408,25 @@ CREATE TABLE IF NOT EXISTS payment_channel (
   channel      TEXT NOT NULL,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Create a payment batch in the portal (MANUAL_BATCH_ENABLED): where a batch came from, and the maker's drafts.
+ALTER TABLE batch ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'File';
+CREATE TABLE IF NOT EXISTS batch_draft (
+  id          SERIAL PRIMARY KEY,
+  agency_id   INT NOT NULL REFERENCES agency(id),
+  created_by  TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  period      TEXT,
+  purpose     TEXT,
+  currency    TEXT NOT NULL,
+  rows        JSONB NOT NULL DEFAULT '[]',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS batch_draft_owner_idx ON batch_draft(agency_id, created_by);
+-- Dashboards (DASHBOARDS_ENABLED): summary queries by date.
+CREATE INDEX IF NOT EXISTS batch_created_idx ON batch(agency_id, created_at);
+CREATE INDEX IF NOT EXISTS batch_record_completed_idx ON batch_record(completed_at);
+CREATE INDEX IF NOT EXISTS obligation_agency_created_idx ON payment_obligation(agency_id, created_at);
+CREATE INDEX IF NOT EXISTS obligation_agency_paid_idx ON payment_obligation(agency_id, paid_at);
+CREATE INDEX IF NOT EXISTS audit_log_action_at_idx ON audit_log(action, at);
+CREATE INDEX IF NOT EXISTS message_created_idx ON message(created_at);

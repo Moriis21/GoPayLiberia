@@ -49,6 +49,11 @@ function buildApp() {
   app.get('/api/auth/me', (req, res) => (req.user ? res.json(req.user) : res.status(401).json({ error: 'Not logged in' })));
 
   app.use('/api/admin', require('./admin/routes'));
+  // Optional portal features (each off unless set to true): which ones the portal should show.
+  const flag = k => String(process.env[k] ?? 'false').trim().toLowerCase() === 'true';
+  app.get('/api/features', auth.requireRole(), (_req, res) => res.json({ manualBatch: flag('MANUAL_BATCH_ENABLED'),
+    dashboards: flag('DASHBOARDS_ENABLED'), reports: flag('REPORTS_ENABLED') }));
+  app.use('/api/g2p/portal-batches', require('./g2p/portalBatch').router);   // Create batch in the portal (MANUAL_BATCH_ENABLED)
   app.use('/api/g2p', require('./g2p/integrityRoutes'));   // payroll integrity check (flags only)
   app.use('/api/g2p', require('./g2p/routes'));
   app.use('/api/p2g', require('./p2g/officialReceipt').portalApi);   // "Print official receipt"

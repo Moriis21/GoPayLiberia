@@ -562,3 +562,32 @@ label.check:has(input:checked) { border-color: var(--brand); background: #eef4ff
 .outbox-entry { margin-top: 10px; padding: 12px 14px; }
 .outbox-entry p { margin: 2px 0; }
 .outbox-body { white-space: pre-wrap; font: inherit; font-size: 13px; margin: 8px 0 0; color: var(--ink, #1E2A3A); }
+
+/* Create batch in the portal (MANUAL_BATCH_ENABLED) */
+.bc { display: grid; gap: 16px; }
+.bc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bc-head h1 { margin: 0; }
+.bc .panel-body .row { margin-bottom: 4px; }
+.pb-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.bc-wrap { overflow-x: auto; }
+.bc-table { min-width: 980px; }
+.bc-table td { padding: 6px 8px; vertical-align: top; }
+.bc-table input, .bc-table select { width: 100%; min-width: 0; height: 36px; }
+.bc-table td:nth-child(2) { min-width: 170px; } .bc-table td:nth-child(3) { min-width: 140px; }
+.bc-table td:nth-child(4) { min-width: 110px; } .bc-table td:nth-child(5) { width: 110px; }
+.bc-table input.num { text-align: right; }
+.bc-no { color: var(--muted); width: 32px; padding-top: 14px !important; }
+.bc-act { white-space: nowrap; width: 76px; }
+.bc-err { color: var(--bad); font-size: 12.5px; min-width: 160px; padding-top: 12px !important; }
+tr.bc-bad input, tr.bc-bad select { border-color: #f1b8b3; background: #fff8f7; }
+.bc-foot { display: flex; gap: 22px; flex-wrap: wrap; padding: 12px 4px 2px; color: var(--muted); }
+.bc-foot b { color: var(--ink); }
+.bc-n-bad b, .bc-n-bad { color: var(--bad) !important; } .bc-n-ok b { color: var(--ok) !important; }
+.bc-pastewrap { margin-bottom: 12px; } .bc-paste { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.bc-bar { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.bc-bar .actions { margin: 0; }
+.bc-out { flex: 1 1 260px; }
+.bc-dact { display: inline-flex; gap: 6px; }
+.bc-dact button { height: 32px; padding: 0 10px; }
+.bc-act button { display: inline-flex; vertical-align: top; margin-right: 4px; }
+.bc > .panel:first-of-type .panel-body { padding: 14px 16px 6px; }

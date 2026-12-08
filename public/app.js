@@ -35,6 +35,9 @@ async function boot() {
   if (!S.user) return renderLogin();
   S.mode = (await api('GET', '/api/admin/hub/info')).mode;
   S.agencies = await api('GET', '/api/admin/agencies');
+  // Optional features (Create batch, dashboards, reports): with all of them off the portal is as before.
+  S.features = await api('GET', '/api/features').catch(() => ({}));
+  if (window.PortalExtras) window.PortalExtras.nav(NAV, S);
   if (S.user.role === 'REVENUE_ADMIN') S.p2gAgency = S.user.agencyId;
   else if (!S.p2gAgency) S.p2gAgency = S.agencies.find(a => a.collection_dfsp_id)?.id || null;
   window.onhashchange = route;
@@ -250,6 +253,7 @@ function route() {
     [/^\/p2g\/references$/, viewP2gReferences], [/^\/p2g\/reports$/, viewP2gReports], [/^\/p2g\/distribution$/, viewP2gDistribution],
     [/^\/p2g\/reference\/([A-Za-z0-9-]+)$/, m => openReference(m[1])], [/^\/issues$/, viewIssues], [/^\/issue\/(\d+)$/, m => viewIssue(m)],
     [/^\/notifications$/, viewNotificationLog], [/^\/notify-settings$/, viewNotifySettings],
+    ...((window.PortalExtras && window.PortalExtras.views()) || []),
   ];
   for (const [re, fn] of views) {
     const m = re.exec(hash);
@@ -511,7 +515,7 @@ async function viewBatch(m) {
     const igHost = h('div');   // payroll integrity check (checker, before approval)
     put(body, 
       h('h1', {}, `Batch #${b.id}: ${b.programme}`),
-      h('p', { class: 'sub' }, `${b.agency_name} · period ${b.period} · uploaded by ${b.created_by} ${fmtDate(b.created_at)}`,
+      h('p', { class: 'sub' }, `${b.agency_name} · period ${b.period} · ${S.features?.manualBatch && b.source === 'Portal' ? 'created in the portal' : 'uploaded'} by ${b.created_by} ${fmtDate(b.created_at)}`,
         b.parent_batch_id ? h('span', {}, ' · resubmission of ', h('a', { href: `#/batch/${b.parent_batch_id}` }, `#${b.parent_batch_id}`)) : null),
       h('div', { class: 'row', style: 'align-items:center' }, h('div', {}, st(b.status)),
         h('div', { class: 'small muted' }, b.submitted_by ? `Submitted by ${b.submitted_by}` : '', b.decided_by ? ` · decided by ${b.decided_by}` : '',
@@ -1063,7 +1067,7 @@ async function viewBatches(filter) {
       S.user.role === 'ADMIN' ? { label: 'Agency', all: 'All agencies', get: r => r.agency_code } : null,
       { label: 'Period', all: 'All periods', get: r => r.period }].filter(Boolean),
     onClick: r => { location.hash = `#/batch/${r.id}`; },
-    cols: [{ label: 'Batch', render: r => h('div', { class: 'stack' }, h('b', {}, `#${r.id} · ${r.programme}`), h('span', { class: 'sub2' }, `${S.user.role === 'ADMIN' ? r.agency_code + ' · ' : ''}period ${r.period}${r.parent_batch_id ? ` · resubmits #${r.parent_batch_id}` : ''}`)) },
+    cols: [{ label: 'Batch', render: r => h('div', { class: 'stack' }, h('b', {}, `#${r.id} · ${r.programme}`), h('span', { class: 'sub2' }, `${S.user.role === 'ADMIN' ? r.agency_code + ' · ' : ''}period ${r.period}${r.parent_batch_id ? ` · resubmits #${r.parent_batch_id}` : ''}${S.features?.manualBatch && r.source ? ` · ${r.source}` : ''}`)) },
       { label: 'Records', key: 'control_count', num: true }, { label: 'Control total', num: true, render: r => money(r.control_totals) },
       { label: 'Paid / failed', num: true, render: r => `${r.completed} / ${r.failed}` }, { label: 'Status', render: r => st(r.status) },
       ...(flags ? [{ label: 'Integrity check', render: r => integrityBadge(flags.get(r.id)) }] : []),
