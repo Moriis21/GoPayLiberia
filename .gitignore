@@ -16,3 +16,6 @@ dbg*.png
 probe/
 *.mp4
 *.pptx
+
+# Working screenshot folders (may show the tunnel address before redaction)
+shots*/
