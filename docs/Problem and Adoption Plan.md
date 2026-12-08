@@ -53,4 +53,4 @@ The service partner share (B) is configured per service in the split rules, as a
 
 ## What is already proven
 
-The prototype runs both use cases live on the hackathon Mojaloop hub. See [For the judges](../README.md#for-the-judges) for the live totals and transfer IDs, and the [requirements checklist](requirements-checklist.md) for every brief ID.
+The prototype runs both use cases live on the hackathon Mojaloop hub. See [Proven live on the Mojaloop hub](../README.md#proven-live-on-the-mojaloop-hub) for the live totals and transfer IDs, and the [requirements checklist](requirements-checklist.md) for every brief ID.
