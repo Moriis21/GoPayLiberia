@@ -1,0 +1,73 @@
+/* Phone realism (PHONE_SOUNDS_ENABLED): sound pill and toggle, shake, power button, boot and lock screens, wallet tabs. */
+.pr-pill { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30; border: 0; border-radius: 999px;
+  padding: 8px 14px; background: rgba(17, 22, 28, .86); color: #fff; font: 600 12px/1.2 system-ui, sans-serif; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25); white-space: nowrap; }
+.pb-phone, .u-phone { position: relative; }
+.pr-sound { border: 0; background: none; padding: 0 2px; margin: 0; cursor: pointer; color: inherit; display: inline-grid; place-items: center; line-height: 0; }
+.pr-sound svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pb-status .pr-sound svg, .u-status .pr-sound svg { width: 11px; height: 11px; }
+.pr-sound:focus-visible { outline: 2px solid #2563EB; outline-offset: 1px; border-radius: 3px; }
+.pr-right { display: inline-flex; align-items: center; gap: 6px; }
+
+@keyframes pr-shake { 0%, 100% { transform: translateX(0); } 15%, 55% { transform: translateX(-3px) rotate(-.4deg); } 35%, 75% { transform: translateX(3px) rotate(.4deg); } }
+.pr-shake { animation: pr-shake .6s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .pr-shake { animation: none; } }
+
+/* Side power button */
+.pr-power { position: absolute; right: -5px; top: 150px; width: 6px; height: 64px; border: 0; padding: 0; border-radius: 0 4px 4px 0;
+  background: linear-gradient(90deg, #3A434D, #5A646F); cursor: pointer; z-index: 2; }
+.pb-phone .pr-power { top: 120px; height: 52px; }
+.pr-power:hover, .pr-power:focus-visible { background: #7A8591; outline: none; }
+@media (max-width: 480px) { .pz-device.smart .pr-power { right: 0; top: 30%; width: 5px; z-index: 40; opacity: .7; } }
+
+/* Covers on the screen: off, boot, lock, power off question */
+.pb-screen { position: relative; }
+.pr-cover { position: absolute; inset: 0; z-index: 35; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.pr-off { background: #000; }
+.pz-screen .pr-off { border-radius: inherit; }
+.pr-boot { background: #000; color: #fff; }
+.pr-boot-step { display: flex; flex-direction: column; align-items: center; gap: 8px; animation: pr-fade .5s ease; padding: 12px; }
+.pr-boot-step img { width: 120px; max-width: 70%; height: auto; filter: brightness(0) invert(1); }
+.pr-boot-step b { font: 700 18px/1.2 system-ui, sans-serif; }
+.pr-boot-step small { font: 12px/1.3 system-ui, sans-serif; opacity: .7; }
+.pb-screen .pr-boot-step b { font-size: 14px; font-family: ui-monospace, Consolas, monospace; }
+.pb-screen .pr-boot-step img { width: 80px; }
+@keyframes pr-fade { from { opacity: 0; } to { opacity: 1; } }
+.pr-lock { background: linear-gradient(170deg, #0F1A26, #05080C); color: #fff; justify-content: flex-start; padding-top: 25%; gap: 6px; }
+.pr-lock-time { font: 300 56px/1 system-ui, sans-serif; }
+.pr-lock-date { font: 14px system-ui, sans-serif; opacity: .8; }
+.pr-lock-n { margin-top: 24px; padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, .12); font: 600 13px system-ui, sans-serif; }
+.pr-lock-hint { position: absolute; bottom: 40px; font: 12px system-ui, sans-serif; opacity: .6; }
+.pr-ask { background: rgba(0, 0, 0, .55); padding: 16px; }
+.pr-ask-box { background: #fff; color: #11161C; border-radius: 16px; padding: 16px; max-width: 260px; text-align: left; font: 13px/1.4 system-ui, sans-serif; }
+.pr-ask-box b { display: block; font-size: 16px; margin-bottom: 4px; }
+.pr-ask-box p { margin: 0 0 12px; }
+.pr-ask-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.pr-ask-btns button { border: 1px solid #CBD3DB; background: #fff; border-radius: 10px; padding: 7px 12px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+.pr-ask-btns .danger { background: #B42318; border-color: #B42318; color: #fff; }
+.pb-screen .pr-ask { padding: 4px; }
+.pb-screen .pr-ask-box { background: #C8D6B4; color: #1E2A14; border-radius: 4px; padding: 6px; font: 11px/1.3 ui-monospace, Consolas, monospace; }
+.pb-screen .pr-ask-box b { font-size: 12px; }
+.pb-screen .pr-ask-box p { margin-bottom: 6px; }
+.pb-screen .pr-ask-btns button { padding: 3px 6px; font: 600 11px ui-monospace, Consolas, monospace; border-radius: 3px; background: #DDE7CF; color: #1E2A14; border-color: #1E2A14; }
+.pb-screen .pr-ask-btns .danger { background: #1E2A14; color: #C8D6B4; }
+
+/* Sapo Wallet bottom tabs */
+.pr-tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-top: 1px solid #E3E8EE; }
+.pr-tab { border: 0; background: none; padding: 7px 2px 5px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font: 600 11px system-ui, sans-serif; color: #475467; cursor: pointer; }
+.pr-tab svg { width: 20px; height: 20px; }
+.pr-tab:hover, .pr-tab:focus-visible { color: #0B6E4F; outline: none; }
+.pz-screen[data-app="wallet"] .pz-homebar { height: 30px; }
+.pr-profile { background: #F4F6F8; color: #11161C; display: flex; flex-direction: column; }
+.pr-prof { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 20px; text-align: center; }
+.pr-prof .pz-avatar.big { width: 72px; height: 72px; font-size: 24px; }
+.pr-prof p { font-size: 13px; color: #475467; margin-top: 12px; }
+
+/* The Home bar stays reachable over full-screen views (receipt, attachment, profile) */
+.pz-screen.pr-on .pz-homebar { position: relative; z-index: 10; }
+.pz-screen.pr-on .pz-full { bottom: 44px; }
+.pz-screen.pr-on[data-app="wallet"] .pz-full { bottom: 30px; }
+
+/* On the keypad phones the pill sits over the brand name, clear of the keys */
+.pb-phone .pr-pill, .u-phone .pr-pill { bottom: auto; top: 6px; padding: 5px 12px; }

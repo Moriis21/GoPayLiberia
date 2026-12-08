@@ -30,6 +30,10 @@
   }
 
   const S = { sims: [], msisdn: null, email: '', mode: 'smart', ussd: null, messages: [], notifiedUpTo: null, app: 'home', session: null, timer: null, show: null };
+  // Phone realism (PHONE_SOUNDS_ENABLED): sounds, power button, Home and Back. S.realism stays false when the setting is off.
+  const PR = window.PhoneRealism, RC = window.PhoneRealismCore;
+  const power = RC ? RC.Power() : null;
+  if (PR) PR.power = () => (S.realism ? power.state : 'on');
   const tz = window.APP_TZ || 'Africa/Monrovia';
   const clock = v => P.clock(v || Date.now(), tz);
   const unreadOf = ch => { const r = readSet(); return S.messages.filter(m => m.channel === ch && !r.has(m.id)); };
@@ -55,17 +59,21 @@
     bannerEl = h('button', { class: 'pz-banner', type: 'button', hidden: true });
     appEl = h('div', { class: 'pz-app' });
     screenEl = h('div', { class: 'pz-screen' },
-      h('div', { class: 'pz-status' }, S.net ? h('span', { class: 'pz-left' }, timeEl, h('small', { class: 'pz-op' })) : timeEl, S.net ? h('span', { class: 'pz-icons pz-net' }) : h('span', { class: 'pz-icons' }, h('small', {}, 'Network'), lucide('signal'), lucide('batteryFull'))),
+      h('div', { class: 'pz-status' }, S.net ? h('span', { class: 'pz-left' }, timeEl, h('small', { class: 'pz-op' })) : timeEl,
+        S.realism ? h('span', { class: 'pr-right' }, PR.toggleButton(), S.net ? h('span', { class: 'pz-icons pz-net' }) : h('span', { class: 'pz-icons' }, h('small', {}, 'Network'), lucide('signal'), lucide('batteryFull')))
+          : S.net ? h('span', { class: 'pz-icons pz-net' }) : h('span', { class: 'pz-icons' }, h('small', {}, 'Network'), lucide('signal'), lucide('batteryFull'))),
       bannerEl, appEl,
       h('button', { class: 'pz-homebar', type: 'button', 'aria-label': 'Home', onclick: home }));
-    put(dev, h('div', { class: 'pz-phone' }, h('div', { class: 'pz-notch' }), screenEl));
+    put(dev, h('div', { class: 'pz-phone' }, h('div', { class: 'pz-notch' }), screenEl, S.realism ? powerButton() : null));
     smartStatus();
     home();
+    if (S.realism) { screenEl.classList.add('pr-on'); realismFrame(); }
   }
   function open(app, ...content) {
     S.app = app;
     screenEl.dataset.app = app;
     screenEl.querySelectorAll('.pz-ussd-wrap, .pz-full').forEach(x => x.remove());   // overlays belong to the screen they were opened on
+    screenEl.querySelectorAll('.pr-tabs').forEach(x => x.remove());
     put(appEl, ...content);
     appEl.scrollTop = 0;
   }
@@ -156,7 +164,7 @@
   function attachment(m) {
     const q = new URLSearchParams({ msisdn: S.msisdn, email: S.email });
     const view = h('div', { class: 'pz-full', role: 'dialog', 'aria-label': 'Payment notice QR code' },
-      h('button', { class: 'pz-back light', type: 'button', 'aria-label': 'Close', onclick: () => view.remove() }, lucide('close')),
+      h('button', { class: 'pz-back light', type: 'button', 'aria-label': S.realism ? 'Back' : 'Close', onclick: () => view.remove() }, lucide(S.realism ? 'arrowLeft' : 'close')),
       h('img', { src: `/api/phone/attachment/${m.id}.png?${q}`, alt: 'Payment notice QR code' }),
       h('p', {}, 'Scan with a wallet app: Pay government, then Scan QR.'));
     screenEl.appendChild(view);
@@ -166,7 +174,7 @@
   function doc(url, title) {
     if (!/^\/r\/[A-Za-z0-9_-]{16,64}$/.test(String(url || ''))) return;
     const view = h('div', { class: 'pz-full pz-doc', role: 'dialog', 'aria-label': title },
-      h('button', { class: 'pz-back light', type: 'button', 'aria-label': 'Close', onclick: () => view.remove() }, lucide('close')),
+      h('button', { class: 'pz-back light', type: 'button', 'aria-label': S.realism ? 'Back' : 'Close', onclick: () => view.remove() }, lucide(S.realism ? 'arrowLeft' : 'close')),
       h('iframe', { src: `${url}#toolbar=0&view=FitH`, title }),
       h('a', { class: 'pz-doc-open', href: url, target: '_blank', rel: 'noopener' }, 'Open the PDF'));
     screenEl.appendChild(view);
@@ -175,7 +183,41 @@
 
   // ---------- Sapo Wallet (the existing page) ----------
   function wallet(code) {
-    open('wallet', h('iframe', { class: 'pz-frame', src: P.walletUrl(S.msisdn, code), title: 'Sapo Wallet' }));
+    const frameEl = h('iframe', { class: 'pz-frame', src: P.walletUrl(S.msisdn, code), title: 'Sapo Wallet' });
+    open('wallet', frameEl);
+    if (!S.realism) return;
+    // Escape inside the wallet goes Back, like everywhere else on the phone.
+    frameEl.addEventListener('load', () => { try { frameEl.contentDocument.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); goBack(); } }); } catch { /* not reachable */ } });
+    walletTabs(frameEl);
+  }
+  // Sapo Wallet's bottom tabs. They use the wallet's own screens; never while a payment is being sent.
+  function walletTabs(frameEl) {
+    const w = () => { try { return frameEl.contentWindow; } catch { return null; } };
+    const busy = () => { try { return !!frameEl.contentDocument.querySelector('.spin'); } catch { return false; } };
+    const go = fn => () => {
+      const x = w();
+      if (!x || !x.home || busy()) return;
+      if (S.app !== 'wallet') return;
+      screenEl.querySelectorAll('.pz-full').forEach(v => v.remove());
+      if (x.releaseBill) x.releaseBill();   // leaving a found bill frees it, as the wallet's own Back does
+      fn(x);
+    };
+    const tab = (label, ic, fn) => h('button', { type: 'button', class: 'pr-tab', onclick: go(fn) }, lucide(ic), h('span', {}, label));
+    screenEl.insertBefore(h('nav', { class: 'pr-tabs', 'aria-label': 'Sapo Wallet' },
+      tab('Home', 'wallet', x => x.home()),
+      tab('Pay bill', 'landmark', x => x.chooseAgency()),
+      tab('Receipts', 'receipt', x => { x.home(); setTimeout(() => { const r = x.document.getElementById('recent'); if (r) r.scrollIntoView({ behavior: 'smooth' }); }, 60); }),
+      tab('Profile', 'userPlus', () => profile())), screenEl.querySelector('.pz-homebar'));
+  }
+  function profile() {
+    const sim = S.sims.find(s => s.msisdn === S.msisdn) || {};
+    const view = h('div', { class: 'pz-full pr-profile', role: 'dialog', 'aria-label': 'Profile' },
+      h('div', { class: 'pz-bar' }, h('button', { class: 'pz-back', type: 'button', 'aria-label': 'Back', onclick: () => view.remove() }, lucide('arrowLeft')), h('b', {}, 'Profile')),
+      h('div', { class: 'pr-prof' }, h('span', { class: 'pz-avatar big' }, (sim.name || 'SW').split(/\s+/).map(x => x[0]).join('').slice(0, 2)),
+        h('b', {}, sim.name || 'Sapo Wallet'), h('small', {}, `****${String(S.msisdn).slice(-4)}`),
+        S.net ? h('small', {}, Keypad.operatorFor(S.net, S.msisdn)) : null,
+        h('p', {}, 'Demo wallet at the citizen\'s DFSP. Payments are confirmed in the wallet and go through the national switch.')));
+    screenEl.appendChild(view);
   }
 
   // ---------- USSD (the same session as ussd.html) ----------
@@ -261,10 +303,12 @@
     const r = await api('GET', `/api/phone/inbox?${q}`);
     if (r.status !== 200) return;
     S.messages = r.body;
+    if (S.realism && power.state === 'off') { power.arrive(S.messages); return; }   // held until the phone is on again
     const top = S.messages.length ? S.messages[0].id : 0;
     if (S.notifiedUpTo === null) S.notifiedUpTo = top;   // what was there before the page opened is not announced
-    const fresh = P.unread(S.messages, S.notifiedUpTo).reverse();
+    const fresh = S.realism ? power.arrive(S.messages).reverse() : P.unread(S.messages, S.notifiedUpTo).reverse();
     S.notifiedUpTo = Math.max(S.notifiedUpTo, top);
+    if (S.realism && fresh.length) announce(fresh);
     // Opened from the portal with "Open on citizen phone": go straight to that bill's SMS as soon as it is here.
     const wanted = S.show && S.mode === 'smart' ? S.messages.find(m => m.channel === 'SMS' && m.reference === S.show) : null;
     if (wanted) { S.show = null; save({ show: null }); thread(wanted.sender); return; }
@@ -349,6 +393,12 @@
       if (mode === 'done') { S.session = null; clearTimeout(S.timer); return idle(); }
     }
     function end() { hangupIfOpen(); idle(); }
+    // The red key: a short press ends and goes to the idle screen; with realism on, holding it 1.5 s is the power key.
+    function endKey() {
+      const b = h('button', { type: 'button', class: 'pb-k end', 'aria-label': S.realism ? 'End (hold for power)' : 'End', onclick: S.realism ? null : end }, lucide('phone'));
+      if (S.realism) PR.longPress(b, { tap: () => { if (power.state !== 'off') end(); }, hold: powerHold });
+      return b;
+    }
     function key(k) {
       if (mode === 'busy') return;
       if (mode === 'done' || mode === 'sms') { if (mode === 'done') { S.session = null; return idle(); } return; }
@@ -381,30 +431,129 @@
       back = h('button', { type: 'button', class: 'pb-softk r', tabindex: '-1', onclick: goBack }, S.net ? '' : 'Clear');
       modeEl = h('span', { class: 'pb-mode', hidden: true });
       const screen = h('div', { class: 'pb-screen' },
-        h('div', { class: 'pb-status' }, h('span', { class: 'pb-net' }, 'Network'), h('span', { class: 'pb-status-r' }, modeEl, h('span', { class: 'pb-time' }, clock()))), lcd, line,
+        h('div', { class: 'pb-status' }, h('span', { class: 'pb-net' }, 'Network'), h('span', { class: 'pb-status-r' }, S.realism ? PR.toggleButton() : null, modeEl, h('span', { class: 'pb-time' }, clock()))), lcd, line,
         S.net ? h('div', { class: 'pb-soft' }, soft, back) : h('div', { class: 'pb-soft' }, h('span', {}, 'Clear'), soft));
       const cKey = h('button', { type: 'button', class: 'pb-k', 'aria-label': 'Clear', onclick: () => { if (!S.net) clear(); } }, 'C');
       Keypad.holdKey(cKey, { tap: () => { if (S.net) clear(); }, hold: clearAll });
-      put(dev, h('div', { class: 'pb-phone' }, h('div', { class: 'pb-ear' }), h('div', { class: 'pb-brand' }, 'GoPay'), screen,
+      put(dev, h('div', { class: 'pb-phone' }, S.realism ? powerButton() : null, h('div', { class: 'pb-ear' }), h('div', { class: 'pb-brand' }, 'GoPay'), screen,
         h('div', { class: 'pb-ctl' }, h('button', { type: 'button', class: 'pb-k call', 'aria-label': 'Send', onclick: send }, lucide('phone')),
           cKey,
-          h('button', { type: 'button', class: 'pb-k end', 'aria-label': 'End', onclick: end }, lucide('phone'))),
+          endKey()),
         h('div', { class: 'pb-keys' }, KEYS.map(([k, l]) => h('button', { type: 'button', class: 'pb-k', onclick: () => key(k) }, h('b', {}, k), h('small', {}, l))))));
       statusBar();
       idle();
+      if (S.realism) realismFrame();
     }
     function alert() { if (mode === 'idle' && !typed && lcd) idle(); }
     function onKey(e) {
       if (S.mode !== 'basic' || e.target.closest('.pz-top')) return;
+      if (S.realism && power.state === 'off') return;   // a phone that is off does nothing
       if (S.net && E.symbolsOpen && /^Arrow(Down|Right|Up|Left)$/.test(e.key)) { e.preventDefault(); E.moveSymbol(/Down|Right/.test(e.key) ? 1 : -1); return paint(); }
       if (e.key === 'Enter') { e.preventDefault(); send(); } else if (e.key === 'Escape') end(); else if (e.key === 'Backspace') clear();
       else if (S.net && /^[0-9*#]$/.test(e.key)) key(e.key);
       else if (S.net && /^[A-Za-z\-/.@_+,:?]$/.test(e.key) && E.kind === 'text' && !['done', 'sms', 'busy'].includes(mode)) { E.typeChar(e.key); paint(); }
       else if (!S.net && /^[0-9*#A-Za-z-]$/.test(e.key)) key(e.key.toUpperCase());
     }
-    return { build, alert, onKey, statusBar, time: () => { const t = document.querySelector('.pb-time'); if (t) t.textContent = clock(); if (mode === 'idle' && !typed && lcd) idle(); } };
+    return { build, alert, onKey, statusBar, idle: () => { if (lcd) idle(); }, time: () => { const t = document.querySelector('.pb-time'); if (t) t.textContent = clock(); if (mode === 'idle' && !typed && lcd) idle(); } };
   })();
   document.addEventListener('keydown', e => basic.onKey(e));
+
+  // ---------- Phone realism: sounds, power, Home and Back (PHONE_SOUNDS_ENABLED) ----------
+  const deviceEl = () => document.querySelector('.pz-phone, .pb-phone');
+  const coverHost = () => (S.mode === 'smart' ? screenEl : document.querySelector('.pb-screen'));
+  function announce(fresh) {
+    const kind = S.mode === 'basic' ? 'beep' : fresh.some(m => m.channel === 'SMS') ? 'sms' : 'email';
+    PR.message(kind, deviceEl());
+    if (power.state === 'locked') lockScreen();
+  }
+  function powerButton() {
+    const b = h('button', { type: 'button', class: 'pr-power', 'aria-label': 'Power button. Hold 1.5 seconds to switch the phone on or off' });
+    PR.longPress(b, { tap: () => { if (S.mode === 'smart' && power.state !== 'off') { if (power.state === 'locked') unlockScreen(); else lockScreen(true); } }, hold: powerHold });
+    return b;
+  }
+  function cover(cls, ...content) {
+    const host = coverHost();
+    if (!host) return null;
+    host.querySelectorAll('.pr-cover').forEach(x => x.remove());
+    const c = h('div', { class: `pr-cover ${cls}` }, ...content);
+    host.appendChild(c);
+    return c;
+  }
+  const uncover = () => { const host = coverHost(); if (host) host.querySelectorAll('.pr-cover').forEach(x => x.remove()); };
+  function lockScreen(now) {
+    if (now) { power.lock(); PR.play('click'); }
+    if (power.state !== 'locked') return;
+    const n = S.messages.filter(m => !readSet().has(m.id)).length;
+    cover('pr-lock', h('div', { class: 'pr-lock-time' }, clock()),
+      h('div', { class: 'pr-lock-date' }, new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())),
+      n ? h('div', { class: 'pr-lock-n' }, `${n} unread message${n === 1 ? '' : 's'}`) : null,
+      h('div', { class: 'pr-lock-hint' }, 'Press the side button to unlock'));
+  }
+  function unlockScreen() { power.unlock(); uncover(); PR.play('click'); if (S.app === 'home') home(); }
+  function powerHold() {
+    if (power.state === 'off') return boot();
+    const no = () => { if (power.state === 'locked') lockScreen(); else uncover(); };
+    const box = cover('pr-ask', h('div', { class: 'pr-ask-box', role: 'dialog', 'aria-label': 'Power off' },
+      h('b', {}, 'Power off?'), h('p', {}, 'The phone switches off. Messages are kept and arrive when it is on again.'),
+      h('div', { class: 'pr-ask-btns' }, h('button', { type: 'button', onclick: no }, 'Cancel'), h('button', { type: 'button', class: 'danger', onclick: powerOff }, 'Power off'))));
+    if (box) setTimeout(() => { const x = box.querySelector('.danger'); if (x) x.focus(); }, 30);
+  }
+  function powerOff() {
+    PR.play('off');
+    hangupIfOpen();
+    power.off();
+    if (bannerEl) bannerEl.hidden = true;
+    cover('pr-off');
+  }
+  function boot() {
+    const held = power.on();   // what arrived while off, announced once the home screen is back
+    PR.play('power');
+    const op = S.net ? Keypad.operatorFor(S.net, S.msisdn) : 'GoPay Demo';
+    const steps = RC.bootSteps(op);
+    const c = cover('pr-boot pr-noinput');
+    const show = i => {
+      if (!c || !c.isConnected) return;
+      if (i >= steps.length) {
+        uncover();
+        if (S.mode === 'smart') { smartStatus(); home(); } else { basic.statusBar(); basic.idle(); }
+        if (held.length) { const m = held.find(x => /^(BILL|REMINDER|PAYMENT)/.test(x.type)) || held[0]; if (S.mode === 'smart') banner(m); setTimeout(() => announce(held), 300); }
+        poll();
+        return;
+      }
+      put(c, h('div', { class: `pr-boot-step s${i}` }, i === 0 ? h('img', { src: '/logo.png', alt: '' }) : null, h('b', {}, steps[i].text), h('small', {}, steps[i].sub)));
+      setTimeout(() => show(i + 1), steps[i].ms);
+    };
+    show(0);
+  }
+  function realismFrame() {
+    PR.pill(deviceEl());
+    if (power.state === 'off') cover('pr-off');
+    else if (power.state === 'locked') lockScreen();
+  }
+  // Back: Escape and each app's back arrow. Home always ends at the home screen.
+  function goBack() {
+    if (S.mode !== 'smart' || power.state !== 'on') return;
+    const full = [...screenEl.querySelectorAll('.pz-full')].pop();
+    if (full) return full.remove();
+    const dlg = screenEl.querySelector('.pz-ussd-wrap:not([hidden])');
+    if (dlg) { dlg.hidden = true; return hangupIfOpen(); }
+    if (S.app === 'wallet') {
+      try {
+        const b = screenEl.querySelector('.pz-frame').contentDocument.querySelector('.sw-top button[aria-label="Back"]');
+        if (b) return b.click();
+      } catch { /* fall through */ }
+      return home();
+    }
+    if (S.app === 'thread') return messages();
+    if (S.app === 'mail') return inbox();
+    return home();
+  }
+  document.addEventListener('keydown', e => {
+    if (!S.realism || e.key !== 'Escape' || e.defaultPrevented || S.mode !== 'smart' || e.target.closest('.pz-top')) return;
+    if (e.target.closest('.pz-ussd')) return;   // the USSD dialog handles its own Escape
+    goBack();
+  });
+  window.gopayPhoneTest = { power: () => power && power.state, goBack, home: () => home(), app: () => S.app, powerOff: () => powerOff(), boot: () => boot(), lock: () => lockScreen(true) };
 
   // ---------- Top bar ----------
   function choose({ msisdn, email, mode }) {
@@ -417,6 +566,7 @@
     $('email').value = S.email;
     document.querySelectorAll('.pz-mode button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === S.mode)));
     S.messages = []; S.notifiedUpTo = null;
+    if (power) power.reset();
     frame();
     poll();
   }
@@ -424,6 +574,10 @@
   async function startPage() {
     const [cfg, ussdCfg, accounts, nets] = await Promise.all([api('GET', '/api/phone/config'), api('GET', '/api/ussd/config'), api('GET', '/api/citizen/accounts'), api('GET', '/api/ussd/networks').catch(() => null)]);
     S.net = nets && nets.status === 200 && nets.body && nets.body.enabled ? nets.body : null;
+    S.realism = !!(PR && RC && await PR.ready);
+    // A phone that is off ignores every key except the power controls.
+    $('device').addEventListener('pointerdown', e => { if (S.realism && power.state === 'off' && !e.target.closest('.pr-power, .pb-k.end')) { e.preventDefault(); e.stopPropagation(); } }, true);
+    $('device').addEventListener('click', e => { if (S.realism && power.state === 'off' && !e.target.closest('.pr-power, .pb-k.end')) { e.preventDefault(); e.stopPropagation(); } }, true);
     if (cfg.status !== 200 || !cfg.body.enabled) { put($('device'), h('p', { class: 'pz-off' }, 'The citizen phone simulator is switched off on this server.')); return; }
     S.ussd = ussdCfg.body || { shortCode: '*227#', demoPin: true };
     S.sims = (accounts.body || []).map(a => ({ msisdn: a.msisdn, name: a.name }));

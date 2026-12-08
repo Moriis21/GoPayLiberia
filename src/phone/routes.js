@@ -74,6 +74,10 @@ const api = express.Router();
 const DEMO_EMAIL = 'citizen.demo@example.org';
 const howItWorks = () => String(process.env.HOW_IT_WORKS_ENABLED ?? 'true').trim().toLowerCase() !== 'false';
 api.get('/config', wrap(async (_req, res) => res.json(enabled() ? { enabled: true, sims: await demoSims(), demoEmail: DEMO_EMAIL, howItWorks: howItWorks() } : { enabled: false })));
+// Phone realism (PHONE_SOUNDS_ENABLED, on unless set to false): sounds, power button, Home and Back on the citizen phone and
+// /ussd.html. Look and sound only; the page itself makes the sounds.
+const sounds = () => String(process.env.PHONE_SOUNDS_ENABLED ?? 'true').trim().toLowerCase() !== 'false';
+api.get('/realism', (_req, res) => res.set('Cache-Control', 'no-cache').json({ sounds: sounds() }));
 api.get('/inbox', off, limited, wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(await inbox(await who(req.query), Number(req.query.since) || 0));
@@ -87,4 +91,4 @@ api.get('/attachment/:id.png', off, limited, wrap(async (req, res) => {
   res.type('png').set('Cache-Control', 'no-store').send(png);
 }));
 
-module.exports = { api, enabled, demoSims };
+module.exports = { api, enabled, demoSims, sounds };
