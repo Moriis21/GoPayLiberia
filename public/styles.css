@@ -557,3 +557,8 @@ label.check:has(input:checked) { border-color: var(--brand); background: #eef4ff
 .issued-box > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .issued-box > div span { color: var(--muted, #5B6B80); font-size: 13px; }
 .issued-box button.ghost { border: 0; background: none; padding: 6px; }
+
+/* Email check: the outbox entry of a test email */
+.outbox-entry { margin-top: 10px; padding: 12px 14px; }
+.outbox-entry p { margin: 2px 0; }
+.outbox-body { white-space: pre-wrap; font: inherit; font-size: 13px; margin: 8px 0 0; color: var(--ink, #1E2A3A); }

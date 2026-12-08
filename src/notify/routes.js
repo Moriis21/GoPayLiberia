@@ -8,7 +8,8 @@ const n = require('./service');
 
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const view = m => ({ id: m.id, channel: m.channel, type: m.type, recipient: n.mask(m.channel, m.recipient), subject: m.subject, body: m.body,
-  itemType: m.item_type, itemId: m.item_id, link: m.link, status: m.status, attachment: m.attachment ? 'Payment notice with QR code' : null,
+  itemType: m.item_type, itemId: m.item_id, link: m.link, status: m.status,
+  attachment: m.attachment ? (m.attachment.startsWith('RECEIPT:') ? 'Official receipt (PDF)' : 'Payment notice with QR code') : null,
   readAt: m.read_at, createdAt: m.created_at, agencyId: m.agency_id });
 
 // ---------- Notifications ----------
@@ -78,6 +79,40 @@ notify.post('/remind/:ref', settingsRole, wrap(async (req, res) => {
   const sent = await n.remindNow(req.params.ref, req.user);
   res.json({ sent: sent.map(view) });
 }));
+// ---------- Email check (EMAIL_TEST_ENABLED, on by default; admins only) ----------
+// Whether real email is on (SMTP_HOST set) and a short test email to a typed address. With SMTP off the message goes to the
+// GoPay outbox like every other email, and the outbox entry is returned. The SMTP user and password are never shown.
+const emailTestOn = () => String(process.env.EMAIL_TEST_ENABLED ?? 'true').trim().toLowerCase() !== 'false';
+const emailStatus = () => ({ realEmail: n.smtpOn(), server: n.smtpOn() ? String(process.env.SMTP_HOST).trim() : null });
+notify.get('/email-status', requireRole('ADMIN'), wrap(async (_req, res) => {
+  if (!emailTestOn()) throw new HttpError(404, 'Not found');
+  res.json(emailStatus());
+}));
+const testHits = new Map();
+notify.post('/test-email', requireRole('ADMIN'), wrap(async (req, res) => {
+  if (!emailTestOn()) throw new HttpError(404, 'Not found');
+  const to = String(req.body?.to || '').trim();
+  if (!n.validEmail(to)) throw new HttpError(400, 'Type a valid email address');
+  const now = Date.now(), list = (testHits.get(req.user.username) || []).filter(t => now - t < 60000);
+  if (list.length >= 5) throw new HttpError(429, 'At most 5 test emails a minute. Try again shortly.');
+  list.push(now); testHits.set(req.user.username, list);
+  const st = emailStatus();
+  const m = await n.send({ channel: 'EMAIL', type: 'TEST_EMAIL', recipient: to, subject: 'GoPay Liberia test email',
+    body: `This is a test email from GoPay Liberia, sent by ${req.user.username} from Notification settings.\n\nIf you can read this, email from GoPay reaches this address.` });
+  // Real email: wait (up to 15 s) for the mail server's answer, so the button can say whether it was sent.
+  let row;
+  for (let i = 0; i < 30; i++) {
+    if (st.realEmail) await n.deliverEmails();
+    ({ rows: [row] } = await db.query('SELECT * FROM message WHERE id=$1', [m.id]));
+    if (!['QUEUED', 'SENDING'].includes(row.status)) break;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  await audit(req.user.username, 'TEST_EMAIL_SENT', 'message', String(m.id), { realEmail: st.realEmail, status: row.status });
+  res.json({ ...st, status: row.status, error: row.status === 'FAILED' ? row.error : null,
+    message: st.realEmail ? null : 'Real email is off: messages go to the GoPay outbox',
+    outbox: { id: Number(row.id), to: row.recipient, subject: row.subject, body: row.body, status: row.status, createdAt: row.created_at } });
+}));
+
 // Admin: run the automatic reminder check now (it also runs on its own every 15 minutes).
 notify.post('/run-reminders', requireRole('ADMIN'), wrap(async (_req, res) => res.json({ sent: (await n.runReminders()).length })));
 

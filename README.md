@@ -336,13 +336,17 @@ One official receipt for every channel, behind `OFFICIAL_RECEIPTS_ENABLED` (on b
 - **Phone simulator:** the SMS link, the email attachment and the wallet's "Download receipt" open the PDF inside the phone screen.
 - **Portal:** on a PAID reference, revenue officers and admins have "Print official receipt", for citizens who come to an office.
 
+### Email check (extra)
+
+In Notification settings, admins see whether real email is ON (with the mail server's name) or OFF, and can send a short test email to an address they type (`EMAIL_TEST_ENABLED`, on by default). With SMTP off it says "Real email is off: messages go to the GoPay outbox" and shows the outbox entry; with SMTP on it says whether the mail server accepted it. The SMTP user and password are never shown. At most 5 test emails a minute; each one is in the audit log. In the phone simulator's Email app, attachments open when tapped (the QR notice as a picture, the receipt as a PDF). [Screenshot](docs/evidence/Email%20Check.png).
+
 ## Tests
 
 ```bash
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 94 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone and 9 for the phone simulator. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 96 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone and 9 for the phone simulator. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 

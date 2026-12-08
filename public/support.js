@@ -137,7 +137,38 @@ async function viewNotifySettings() {
       S.user.role === 'ADMIN' ? [h('h3', {}, 'Payroll integrity check (G2P)'),
         toggle(f.ig1, 'Check payroll against GoPay records', 'Before approval, flag shared phone numbers, changed numbers, possible double payments and unusual amounts. Flags only.', 'shieldCheck'),
         toggle(f.ig2, 'Verify names on the switch', 'Let the checker look up each number and compare the account holder name with the payroll name.', 'users')] : null,
-      out, h('div', { class: 'actions' }, h('button', { class: 'primary btn-ic', type: 'submit' }, lucide('check'), 'Save settings'))));
+      out, h('div', { class: 'actions' }, h('button', { class: 'primary btn-ic', type: 'submit' }, lucide('check'), 'Save settings'))),
+    S.user.role === 'ADMIN' ? await emailCheck() : null);
+}
+
+// Email check (admins, EMAIL_TEST_ENABLED): is real email on, and a test email to a typed address.
+async function emailCheck() {
+  let st;
+  try { st = await api('GET', '/api/notify/email-status'); } catch { return null; }
+  const to = h('input', { type: 'email', required: true, maxlength: 254, placeholder: 'e.g. you@agency.gov.lr', 'aria-label': 'Send the test email to' });
+  const out = h('div');
+  const send = async e => {
+    e.preventDefault();
+    await guard(async () => {
+      const r = await api('POST', '/api/notify/test-email', { to: to.value.trim() });
+      if (r.realEmail) {
+        put(out, r.status === 'SENT' ? msg('ok', `Test email sent to ${r.outbox.to}. Check that inbox (and its spam folder).`)
+          : msg('err', `The mail server did not accept the test email${r.error ? `: ${r.error}` : ''}.`));
+        return;
+      }
+      put(out, msg('warn', 'Real email is off: messages go to the GoPay outbox'),
+        h('div', { class: 'card outbox-entry' },
+          h('p', { class: 'small muted' }, `Outbox entry ${r.outbox.id} · ${r.outbox.status} · ${fmtDate(r.outbox.createdAt)}`),
+          h('p', {}, h('b', {}, 'To: '), r.outbox.to), h('p', {}, h('b', {}, 'Subject: '), r.outbox.subject),
+          h('pre', { class: 'outbox-body' }, r.outbox.body)));
+    }, out);
+  };
+  return h('form', { class: 'card set-form', onsubmit: send },
+    h('h3', {}, 'Email check'),
+    st.realEmail ? msg('ok', `Real email is ON. GoPay sends email through the mail server ${st.server}.`)
+      : msg('info', 'Real email is OFF. Emails are kept in the GoPay outbox (Notification log) and are not delivered.'),
+    fgrid(fld('Send a short test email to', to)),
+    out, h('div', { class: 'actions' }, h('button', { class: 'btn-ic', type: 'submit' }, lucide('mail'), 'Send test email')));
 }
 
 // ---------- Issues ----------
