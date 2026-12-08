@@ -39,6 +39,12 @@ async function who(q) {
   return { msisdn, email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null };
 }
 
+// An email's official receipt attachment: its number and link (the PDF opens inside the phone).
+async function receiptOf(receiptNo) {
+  const official = require('../p2g/officialReceipt');
+  return official.enabled() ? { receiptNo, receiptPath: await official.pathFor(receiptNo) } : {};
+}
+
 // SMS to the SIM, and emails to the typed address about this SIM's bills.
 async function inbox({ msisdn, email }, sinceId = 0, id = null) {
   const { rows } = await db.query(
@@ -57,7 +63,8 @@ async function inbox({ msisdn, email }, sinceId = 0, id = null) {
   const out = [];
   for (const r of rows) {
     out.push({ id: Number(r.id), channel: r.channel, type: r.type, sender: r.channel === 'SMS' ? await sender(r.agency_id) : (r.agency_name || 'GoPay'),
-      subject: r.subject, body: r.body, reference: r.item_id, attachment: !!(r.attachment && r.attachment.startsWith('QR:')), createdAt: r.created_at });
+      subject: r.subject, body: r.body, reference: r.item_id, attachment: r.attachment && r.attachment.startsWith('RECEIPT:') ? 'receipt' : !!(r.attachment && r.attachment.startsWith('QR:')),
+      ...(r.attachment && r.attachment.startsWith('RECEIPT:') ? await receiptOf(r.attachment.slice(8)) : {}), createdAt: r.created_at });
   }
   return out;
 }

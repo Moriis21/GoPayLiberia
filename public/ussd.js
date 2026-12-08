@@ -57,7 +57,7 @@
     text.textContent = session ? 'Please wait...' : 'USSD code running...';
     try {
       if (!session) {
-        session = Ussd.Session({ api, msisdn: msisdn(), shortCode: cfg.shortCode, demoPin: cfg.demoPin, payCodes: !!cfg.payCodes, store });
+        session = Ussd.Session({ api, msisdn: msisdn(), shortCode: cfg.shortCode, demoPin: cfg.demoPin, payCodes: !!cfg.payCodes, officialReceipt: !!cfg.officialReceipt, store });
         startTimer();
       }
       const scr = await session.input(value);

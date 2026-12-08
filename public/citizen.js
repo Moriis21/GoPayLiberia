@@ -34,6 +34,17 @@ const initials = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).m
 // Payments made in this browser session (real receipts returned by the app, nothing invented).
 const RECENT_KEY = 'sapo.recent';
 const recent = () => { try { return JSON.parse(sessionStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } };
+// "Download receipt": the official receipt PDF (OFFICIAL_RECEIPTS_ENABLED). Inside the phone simulator it opens in the
+// phone screen; otherwise it downloads. When the official receipt is off, the page is printed as before.
+async function officialReceipt(transferId) {
+  const r = transferId ? await api('GET', `/api/citizen/receipts/${encodeURIComponent(transferId)}/official`).catch(() => null) : null;
+  const url = r && r.url;
+  if (!url) return window.print();
+  try { if (window.parent !== window && window.parent.gopayPhoneDoc) return window.parent.gopayPhoneDoc(url, 'Official receipt'); } catch { /* not the phone */ }
+  const a = document.createElement('a');
+  a.href = url; a.download = `receipt-${r.receiptNo}.pdf`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
 function remember(x, transferId) {
   if (!x || !C.account) return;
   const list = recent().filter(e => e.receipt.receipt_no !== x.receipt_no);
@@ -462,7 +473,7 @@ function receipt(r, again) {
     verifyBox,
     help,
     h('div', { class: 'sw-actions btn-row' },
-      x ? h('button', { class: 'btn', type: 'button', onclick: () => window.print() }, lucide('download'), 'Download receipt') : null,
+      x ? h('button', { class: 'btn', type: 'button', onclick: () => officialReceipt(tid) }, lucide('download'), 'Download receipt') : null,
       h('button', { class: 'btn primary', type: 'button', onclick: again ? home : startOrError }, 'Done')),
     x ? h('button', { class: 'btn ghost sw-report', type: 'button', onclick: () => reportProblem({ reference: x.reference, transferId: tid,
       back: () => receipt(r, true) }) }, lucide('flag'), 'Report a problem with this payment') : null,

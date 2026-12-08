@@ -88,6 +88,7 @@
       if (r.status !== 200 || !r.body.ok) return end(`${short(errText(r.body))}\nYou have not been charged.`);
       if (o.store) o.store.set(o.msisdn, r.body.transferId);
       const rc = r.body.receipt;
+      if (o.officialReceipt && rc) return end(`Paid. Receipt ${rc.receipt_no}. Official receipt sent by SMS.`);
       return end(`Payment successful. Receipt ${rc ? rc.receipt_no : 'to follow'}, ${cash(b.currency, b.amountDue)}. An SMS confirmation follows.`);
     }
     async function lastReceipt() {

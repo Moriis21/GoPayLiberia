@@ -396,3 +396,15 @@ CREATE TABLE IF NOT EXISTS pay_code (
 );
 -- Attach the QR payment notice to bill and reminder emails (per agency; on by default).
 ALTER TABLE agency_settings ADD COLUMN IF NOT EXISTS qr_on BOOLEAN NOT NULL DEFAULT true;
+-- Official branded receipt (OFFICIAL_RECEIPTS_ENABLED): a random link token per receipt, and how the citizen paid.
+CREATE TABLE IF NOT EXISTS receipt_link (
+  token      TEXT PRIMARY KEY,
+  receipt_no TEXT NOT NULL UNIQUE REFERENCES receipt(receipt_no),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS payment_channel (
+  transfer_id  TEXT PRIMARY KEY,
+  payer_masked TEXT,
+  channel      TEXT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);

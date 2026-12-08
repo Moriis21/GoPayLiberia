@@ -89,6 +89,14 @@ async function send(m, client = db) {
   return row || null;
 }
 
+// The official receipt PDF for an email whose attachment is "RECEIPT:<receipt no>" (loaded late: it needs the db module ready).
+const official = () => require('../p2g/officialReceipt');
+async function receiptAttachment(a) {
+  if (!a || !a.startsWith('RECEIPT:')) return [];
+  const out = await official().pdf(a.slice(8));
+  return out ? [{ filename: `receipt-${out.data.receiptNo}.pdf`, content: out.buffer, contentType: 'application/pdf' }] : [];
+}
+
 let transport;
 async function deliverEmails() {
   if (!smtpOn()) return;
@@ -99,7 +107,8 @@ async function deliverEmails() {
   for (const m of rows) {
     try {
       const attachments = m.attachment && m.attachment.startsWith('QR:')
-        ? [{ filename: 'payment-notice-qr.png', content: await QRCode.toBuffer(m.attachment.slice(3), { margin: 2, width: 320 }) }] : [];
+        ? [{ filename: 'payment-notice-qr.png', content: await QRCode.toBuffer(m.attachment.slice(3), { margin: 2, width: 320 }) }]
+        : await receiptAttachment(m.attachment);
       await transport.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to: m.recipient, subject: m.subject || 'GoPay Liberia', text: m.body, attachments });
       await db.query(`UPDATE message SET status='SENT' WHERE id=$1`, [m.id]);
     } catch (e) {
@@ -225,13 +234,22 @@ async function paymentReceived(ref, key) {
   const amount = money(o.currency, rc ? rc.amount : o.amount_due);
   const receiptNo = rc ? rc.receipt_no : 'pending';
   const out = [];
+  // Official receipt (OFFICIAL_RECEIPTS_ENABLED): the email carries the PDF and its link, and a second SMS carries the link
+  // (the first SMS stays as it was).
+  const pdfLink = rc && official().enabled() ? await official().linkFor(rc.receipt_no) : null;
   if (hasContact(o)) {
     out.push(...await toCitizen({ agencyId: o.agency_id, phone: o.citizen_msisdn, email: o.citizen_email, type: 'PAYMENT_RECEIVED', itemType: 'reference', itemId: ref, dedupeKey: key,
       sms: s.pay_codes_enabled ? `Ref ${ref}: ${s.sender} payment received, ${amount} on ${day(o.paid_at)}. Receipt ${receiptNo}. Thank you.`
         : `${s.sender}: Payment received for ${ref}: ${amount} on ${day(o.paid_at)}. Receipt ${receiptNo}. Thank you.`,
       subject: s.pay_codes_enabled ? `${ref}: Payment received, receipt ${receiptNo}` : `Payment received ${ref}: receipt ${receiptNo}`,
       emailBody: [...(s.pay_codes_enabled ? [`Reference: ${ref}`, ''] : []), `Dear ${o.taxpayer_name},`, '', 'We have received your payment. Thank you.', '', `Receipt number: ${receiptNo}`, `Reference: ${ref}`,
-        `Service: ${o.service_name}`, `Amount: ${amount}`, `Date: ${day(o.paid_at)}`].join('\n') }));
+        `Service: ${o.service_name}`, `Amount: ${amount}`, `Date: ${day(o.paid_at)}`,
+        ...(pdfLink ? ['', 'Your official receipt is attached (PDF).', `Open it online: ${pdfLink}`] : [])].join('\n'),
+      attachment: pdfLink ? `RECEIPT:${receiptNo}` : null }));
+    if (pdfLink && o.citizen_msisdn && s.sms_on) {
+      out.push(await send({ agencyId: o.agency_id, channel: 'SMS', recipient: cleanPhone(o.citizen_msisdn), type: 'PAYMENT_RECEIPT_LINK', itemType: 'reference',
+        itemId: ref, dedupeKey: `${key}:receipt`, body: fit(`${s.sender} official receipt ${receiptNo}:`, ` ${pdfLink}`) }));
+    }
   }
   out.push(...await toUsers(await agencyUsers(o.agency_id, ['REVENUE_ADMIN']), { type: 'PAYMENT_RECEIVED_AGENCY', agencyId: o.agency_id,
     body: `Payment received: ${ref}, ${amount}, receipt ${receiptNo}`, itemType: 'reference', itemId: ref, link: `#/p2g/reference/${ref}`, dedupeKey: `${key}:agency` }));
@@ -362,4 +380,5 @@ function startNotifier() {
 }
 
 module.exports = { send, toUser, toUsers, toCitizen, agencyUsers, admins, settings, saveSettings, billMessage, paymentReceived, remindNow, runReminders,
-  flagMissingCredits, processEvents, startNotifier, ussdEnabled, fit, ussdCode, mask, smsText, plain, money, day, validPhone, validEmail, cleanPhone, SMS_MAX };
+  flagMissingCredits, processEvents, startNotifier, ussdEnabled, fit, ussdCode, mask, smsText, plain, money, day, validPhone, validEmail, cleanPhone, SMS_MAX,
+  deliverEmails, smtpOn, _setTransport: t => { transport = t; } };   // _setTransport: tests only (a fake mail transport)

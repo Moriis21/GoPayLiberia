@@ -84,6 +84,7 @@
     return P.segments(text).map(x => {
       if (x.kind === 'pay') return h('a', { href: '#', class: 'pz-link', onclick: e => { e.preventDefault(); wallet(x.code); } }, x.text);
       if (x.kind === 'ussd') return h('a', { href: '#', class: 'pz-link', onclick: e => { e.preventDefault(); dialler(x.text); } }, x.text);
+      if (x.kind === 'receipt') return h('a', { href: '#', class: 'pz-link', onclick: e => { e.preventDefault(); doc(x.path, 'Official receipt'); } }, x.text);
       return x.text;
     });
   }
@@ -135,7 +136,9 @@
       ref ? h('div', { class: 'pz-refcard' }, h('div', {}, h('small', {}, 'Reference'), h('b', {}, ref)), code ? h('div', {}, h('small', {}, 'Pay code'), h('b', {}, code)) : null) : null,
       pay ? h('button', { class: 'pz-paynow', type: 'button', onclick: () => wallet(pay) }, lucide('wallet'), 'Pay now') : null,
       h('div', { class: 'pz-mailbody' }, rich(body)),
-      m.attachment ? h('button', { class: 'pz-attach', type: 'button', onclick: () => attachment(m) }, lucide('paperclip'),
+      m.attachment === 'receipt' ? h('button', { class: 'pz-attach', type: 'button', onclick: () => doc(m.receiptPath, 'Official receipt') }, lucide('paperclip'),
+        h('span', {}, h('b', {}, `receipt-${m.receiptNo || ''}.pdf`), h('small', {}, 'Official receipt (PDF)')))
+      : m.attachment ? h('button', { class: 'pz-attach', type: 'button', onclick: () => attachment(m) }, lucide('paperclip'),
         h('span', {}, h('b', {}, 'payment-notice-qr.png'), h('small', {}, 'Payment notice QR code'))) : null));
   }
   function attachment(m) {
@@ -146,6 +149,17 @@
       h('p', {}, 'Scan with a wallet app: Pay government, then Scan QR.'));
     screenEl.appendChild(view);
   }
+
+  // An official receipt PDF, shown inside the phone screen (also used by Sapo Wallet's "Download receipt" in the frame).
+  function doc(url, title) {
+    if (!/^\/r\/[A-Za-z0-9_-]{16,64}$/.test(String(url || ''))) return;
+    const view = h('div', { class: 'pz-full pz-doc', role: 'dialog', 'aria-label': title },
+      h('button', { class: 'pz-back light', type: 'button', 'aria-label': 'Close', onclick: () => view.remove() }, lucide('close')),
+      h('iframe', { src: `${url}#toolbar=0&view=FitH`, title }),
+      h('a', { class: 'pz-doc-open', href: url, target: '_blank', rel: 'noopener' }, 'Open the PDF'));
+    screenEl.appendChild(view);
+  }
+  window.gopayPhoneDoc = doc;
 
   // ---------- Sapo Wallet (the existing page) ----------
   function wallet(code) {
@@ -159,7 +173,7 @@
   }
   async function ussd(code, show) {
     hangupIfOpen();
-    S.session = Ussd.Session({ api, msisdn: S.msisdn, shortCode: S.ussd.shortCode, demoPin: S.ussd.demoPin, payCodes: !!S.ussd.payCodes, store });
+    S.session = Ussd.Session({ api, msisdn: S.msisdn, shortCode: S.ussd.shortCode, demoPin: S.ussd.demoPin, payCodes: !!S.ussd.payCodes, officialReceipt: !!S.ussd.officialReceipt, store });
     const sess = S.session;
     S.timer = setTimeout(async () => { const scr = await sess.timeout(); if (scr && S.session === sess) show(scr); }, SESSION_SECONDS * 1000);
     show({ text: 'USSD code running...', input: false, busy: true });

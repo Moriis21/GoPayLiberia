@@ -828,6 +828,13 @@ async function showReference(r) {
         }, remindOut) }, lucide('bell'), 'Send reminder') : null,
         S.user.role === 'REVENUE_ADMIN' ? h('button', { onclick: () => { close(); reportProblem({ itemType: 'reference', itemRef: r.reference, label: `Payment reference ${r.reference}` }); } }, lucide('flag'), 'Report a problem') : null,
         o.citizen_msisdn ? citizenPhoneButton(o) : null,
+        o.status === 'PAID' && ['REVENUE_ADMIN', 'ADMIN'].includes(S.user.role) ? h('button', { onclick: () => {
+          // Opened at once (so the browser allows it), then pointed at the official receipt PDF.
+          const w = window.open('', '_blank');
+          api('GET', `/api/p2g/obligations/${encodeURIComponent(r.reference)}/official-receipt`)
+            .then(x => { if (w) w.location = x.url; else location.href = x.url; })
+            .catch(e => { if (w) w.close(); put(remindOut, msg('err', e.message || 'No official receipt for this reference')); });
+        } }, lucide('download'), 'Print official receipt') : null,
         h('button', { onclick: () => { S.traceQuery = r.reference; close(); location.hash = '#/trace'; } }, lucide('trace'), 'Open full trace')),
       h('h4', { class: 'msgs-h' }, 'Messages'), msgsBox);
     put(msgsBox, await messagesFor('reference', r.reference, true));

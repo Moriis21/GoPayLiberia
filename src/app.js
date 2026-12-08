@@ -15,7 +15,7 @@ function buildApp() {
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     // Sapo Wallet may be shown inside the citizen phone simulator on the same site, when the simulator is on; never by another site.
-    const inPhone = (req.path === '/citizen.html' || req.path === '/citizen') && require('./phone/routes').enabled();
+    const inPhone = (req.path === '/citizen.html' || req.path === '/citizen' || req.path.startsWith('/r/')) && require('./phone/routes').enabled();
     res.set('X-Frame-Options', inPhone ? 'SAMEORIGIN' : 'DENY');
     if (inPhone) res.set('Content-Security-Policy', "frame-ancestors 'self'");
     res.set('Referrer-Policy', 'same-origin');
@@ -51,8 +51,11 @@ function buildApp() {
   app.use('/api/admin', require('./admin/routes'));
   app.use('/api/g2p', require('./g2p/integrityRoutes'));   // payroll integrity check (flags only)
   app.use('/api/g2p', require('./g2p/routes'));
+  app.use('/api/p2g', require('./p2g/officialReceipt').portalApi);   // "Print official receipt"
   app.use('/api/p2g', require('./p2g/routes'));
   const support = require('./notify/routes');
+  app.use('/api/citizen', require('./p2g/officialReceipt').observePay);   // notes the payment channel for the official receipt
+  app.use('/api/citizen', require('./p2g/officialReceipt').citizenApi);
   app.use('/api/citizen', require('./phone/flow').watch);   // "How it works" panel: only observes lookup and pay
   app.use('/api/citizen', support.citizen);   // report a problem and support contacts (Sapo Wallet)
   app.use('/api/citizen', require('./p2g/citizenRoutes'));
@@ -65,6 +68,7 @@ function buildApp() {
   const payCode = require('./p2g/payCode');        // pay codes and Pay now links (PAY_CODES_ENABLED)
   app.use('/api/paycode', payCode.api);
   app.use(payCode.page);
+  app.use(require('./p2g/officialReceipt').page);   // GET /r/<token>: official receipt PDF
   app.use('/api/phone', require('./phone/flow').api);    // "How it works" (HOW_IT_WORKS_ENABLED)
   app.use('/api/phone', require('./phone/routes').api);   // citizen phone simulator (PHONE_SIMULATOR_ENABLED)
   app.get(['/phone.html', '/phone'], (_req, res, next) => (require('./phone/routes').enabled() ? next() : res.status(404).send('Not found')));   // USSD feature-phone page settings and demo PIN (USSD_ENABLED)

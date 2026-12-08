@@ -325,13 +325,24 @@ An extra for the demo, off unless `PHONE_SIMULATOR_ENABLED=true`. `/phone.html` 
 
 Screenshots: [home](docs/evidence/Phone%20Simulator%20Home.png), [SMS notification](docs/evidence/Phone%20Simulator%20SMS%20Notification.png), [email](docs/evidence/Phone%20Simulator%20Email.png), [Pay now in the wallet](docs/evidence/Phone%20Simulator%20Pay%20Now%20Wallet.png), [USSD dialog](docs/evidence/Phone%20Simulator%20USSD%20Dialog.png), [basic phone SMS](docs/evidence/Phone%20Simulator%20Basic%20Phone%20SMS.png).
 
+### Official receipt (extra)
+
+One official receipt for every channel, behind `OFFICIAL_RECEIPTS_ENABLED` (on by default). An A5 PDF in GoPay colours with the GoPay Liberia logo and the agency name: receipt number, reference, pay code, service, payment type, taxpayer, amount, fee 0.00, date and time (APP_TIMEZONE), paid from (wallet DFSP and the number masked, for example ****8989), payment channel (Wallet app, USSD or Pay now), the short Mojaloop transfer ID, and a QR code and line to verify it at `/verify/<receipt no>`. The agency copy is the same receipt marked "Agency copy". [Example](docs/evidence/Official%20Receipt%20PDF.png).
+
+- **Secure link:** `/r/<token>` opens the PDF. The token is 22 random characters (not the receipt number), the link is limited to 30 opens a minute from one address, and a wrong token gives 404. `/verify` stays minimal, with no personal data.
+- **Sapo Wallet** (also when opened from a Pay now link): "Download receipt" downloads this PDF. When the switch is off it prints the screen as before.
+- **USSD:** the final screen says "Paid. Receipt <no>. Official receipt sent by SMS." The payment-received SMS is unchanged; a second SMS carries the receipt number and the link, under 160 characters. [Screenshot](docs/evidence/USSD%20Receipt%20SMS.png).
+- **Email:** the payment-received email has the PDF attached and the link in the text.
+- **Phone simulator:** the SMS link, the email attachment and the wallet's "Download receipt" open the PDF inside the phone screen.
+- **Portal:** on a PAID reference, revenue officers and admins have "Print official receipt", for citizens who come to an office.
+
 ## Tests
 
 ```bash
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 91 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone and 9 for the phone simulator. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 94 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone and 9 for the phone simulator. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 

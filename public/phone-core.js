@@ -2,6 +2,7 @@
 (function (root) {
   const PAY_LINK = /https?:\/\/[^\s]+\/p\/(\d{6})\b/g;
   const USSD = /\*\d{2,4}(?:\*\d{6})?#/g;
+  const RECEIPT_LINK = /https?:\/\/[^\s]+(\/r\/[A-Za-z0-9_-]{16,64})(?![A-Za-z0-9_-])/g;   // official receipt link
 
   // Split a message into text, Pay now links and USSD codes, in order, so each can be made tappable.
   function segments(text) {
@@ -9,6 +10,7 @@
     const hits = [];
     for (const m of s.matchAll(PAY_LINK)) hits.push({ index: m.index, end: m.index + m[0].length, kind: 'pay', text: m[0], code: m[1] });
     for (const m of s.matchAll(USSD)) hits.push({ index: m.index, end: m.index + m[0].length, kind: 'ussd', text: m[0] });
+    for (const m of s.matchAll(RECEIPT_LINK)) hits.push({ index: m.index, end: m.index + m[0].length, kind: 'receipt', text: m[0], path: m[1] });
     hits.sort((a, b) => a.index - b.index);
     const out = [];
     let at = 0;

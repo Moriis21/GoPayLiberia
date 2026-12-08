@@ -191,7 +191,7 @@ test('bill and reminder messages carry the USSD steps; the agency can switch the
 
 test('USSD_ENABLED off: page reports it, PIN check is closed, no USSD steps in messages', async () => {
   const c = ok(await request(app).get('/api/ussd/config'));
-  assert.deepEqual(c, { enabled: true, shortCode: '*227#', sessionSeconds: 180, demoPin: false });
+  assert.deepEqual(c, { enabled: true, shortCode: '*227#', sessionSeconds: 180, demoPin: false, officialReceipt: true });   // officialReceipt: OFFICIAL_RECEIPTS_ENABLED (on by default)
   process.env.USSD_ENABLED = 'false';
   try {
     assert.equal(ok(await request(app).get('/api/ussd/config')).enabled, false);
