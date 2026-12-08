@@ -20,6 +20,10 @@ test('phone helpers: tappable Pay now links and USSD codes, wallet address, new-
   assert.match(P.withMessages(MENU, MENU), /\n3\. My last receipt\n4\. Messages\n0\. Exit$/);
   assert.equal(P.withMessages('Enter payment reference', MENU), 'Enter payment reference');
   assert.equal(P.clock('2026-12-14T09:05:00Z', 'Africa/Monrovia'), '09:05');
+  // Quick answers in the USSD pop-up come from the numbered choices in the screen text.
+  assert.deepEqual(P.options('Liberia Revenue Authority\nUSD 3.00\n1. Confirm\n2. Cancel'), [{ key: '1', label: 'Confirm' }, { key: '2', label: 'Cancel' }]);
+  assert.deepEqual(P.options(MENU).map(o => o.key), ['1', '2', '3', '0']);
+  assert.deepEqual(P.options('Enter your 4-digit wallet PIN'), []);
 });
 
 const DB = process.env.TEST_DATABASE_URL;

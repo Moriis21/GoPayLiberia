@@ -116,12 +116,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pz-dialrow { display: grid; grid-template-columns: repeat(3, 66px); gap: 24px; margin-top: 12px; padding-bottom: 24px; align-items: center; justify-items: center; }
 .pz-call { width: 68px; height: 68px; border-radius: 34px; border: 0; background: #2EA44F; color: #fff; font-size: 28px; display: grid; place-items: center; }
 .pz-del { width: 66px; height: 66px; border: 0; background: none; font-size: 26px; color: var(--muted); }
-.pz-ussd-wrap { position: absolute; inset: 0; z-index: 7; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.pz-ussd-wrap { position: absolute; inset: 0; z-index: 7; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 12px; }
 .pz-ussd-wrap[hidden] { display: none; }
-.pz-ussd { width: 100%; background: #fff; border-radius: 22px; padding: 20px 20px 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, .3); }
-.pz-ussd p { white-space: pre-wrap; margin: 0 0 14px; font-size: 15px; line-height: 1.45; }
+.pz-ussd { width: 100%; max-height: 100%; display: flex; flex-direction: column; background: #fff; border-radius: 22px; padding: 16px 16px 8px; box-shadow: 0 12px 40px rgba(0, 0, 0, .3); box-sizing: border-box; }
+.pz-ussd p { white-space: pre-wrap; margin: 0 0 10px; font-size: 15px; line-height: 1.4; flex: 0 1 auto; min-height: 42px; overflow-y: auto; }
 .pz-ussd p.busy { display: flex; gap: 10px; align-items: center; color: var(--muted); }
-.pz-ussd-in { width: 100%; font: inherit; font-size: 17px; padding: 8px 2px; min-height: 44px; box-sizing: border-box; border: 0; border-bottom: 2px solid var(--green); outline: none; margin-bottom: 8px; }
+.pz-ussd-in { flex: 1; min-width: 0; width: 100%; font: inherit; font-size: 17px; padding: 8px 2px; min-height: 44px; box-sizing: border-box; border: 0; border-bottom: 2px solid var(--green); outline: none; margin-bottom: 8px; }
 .pz-ussd-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .pz-ussd-btns button { border: 0; background: none; color: var(--green); font-weight: 700; font-size: 15px; padding: 10px 12px; min-height: 44px; min-width: 64px; text-transform: uppercase; letter-spacing: .04em; }
 
@@ -163,3 +163,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .pb-ctl { margin: 10px 0 8px; gap: 8px; } .pb-keys { gap: 8px; }
   .pb-k { height: 44px; }
 }
+
+/* USSD pop-up: quick answers and the on-screen keypad */
+.pz-ussd-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; flex: none; }
+.pz-ussd-quick button { min-height: 44px; padding: 0 14px; border: 1px solid #B9D8C9; border-radius: 22px; background: #EEF7F2; color: #0F5132; font: inherit; font-size: 14px; }
+.pz-ussd-quick b { color: var(--green); }
+.pz-ussd-field { display: flex; align-items: center; gap: 6px; flex: none; }
+.pz-ussd-field .pz-ussd-in { margin-bottom: 0; }
+.pz-ussd-del { width: 44px; height: 44px; flex: none; border: 0; background: none; font-size: 22px; color: var(--muted); display: grid; place-items: center; }
+.pz-ussd-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 4px; flex: none; }
+.pz-ussd-keys button { height: 44px; border: 0; border-radius: 12px; background: #EEF1F4; font: inherit; font-size: 20px; }
+.pz-ussd-keys button:active, .pz-ussd-quick button:active { background: #DCE3E9; }
+.pz-ussd-btns { flex: none; }
+.pz-ussd-btns button.send { color: #fff; background: var(--green); border-radius: 22px; }

@@ -41,7 +41,12 @@
     return new Intl.DateTimeFormat('en-GB', { timeZone: tz || 'Africa/Monrovia', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
   }
 
-  const api = { segments, payCodeOf, walletUrl, unread, idleAlert, withMessages, clock };
+  // The numbered choices in a USSD menu ("1. Confirm", "2. Cancel"), for quick-answer buttons.
+  function options(text) {
+    return String(text || '').split('\n').map(l => l.match(/^\s*(\d{1,2})\.\s+(.+?)\s*$/)).filter(Boolean).map(m => ({ key: m[1], label: m[2] }));
+  }
+
+  const api = { segments, payCodeOf, walletUrl, unread, idleAlert, withMessages, clock, options };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PhoneCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -180,21 +180,32 @@
     const set = v => { typed = v; disp.textContent = typed; };
     const keys = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
     const dialog = h('div', { class: 'pz-ussd-wrap', hidden: true });
+    // USSD pop-up: the reply field, quick answers for menu choices and an on-screen keypad (a laptop keyboard still works).
     const show = scr => {
       dialog.hidden = false;
-      const field = scr.input ? h('input', { class: 'pz-ussd-in', type: scr.mask ? 'password' : 'text', inputmode: 'numeric', autocomplete: 'off',
-        'aria-label': scr.mask ? 'PIN' : 'Reply', maxlength: 24 }) : null;
+      const field = scr.input ? h('input', { class: 'pz-ussd-in', type: scr.mask ? 'password' : 'text', inputmode: 'numeric', pattern: '[0-9*#]*',
+        autocomplete: 'off', autofocus: true, 'aria-label': scr.mask ? 'PIN' : 'Reply', maxlength: 24 }) : null;
       const send = () => reply(field.value, show);
-      if (field) field.onkeydown = e => { if (e.key === 'Enter') send(); };
       const close = () => { dialog.hidden = true; hangupIfOpen(); };
+      const ok = () => { dialog.hidden = true; S.session = null; clearTimeout(S.timer); };
+      const press = k => { field.value = (field.value + k).slice(0, 24); field.focus(); };
+      if (field) field.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } };
+      const choices = scr.input && !scr.mask ? P.options(scr.text) : [];
       put(dialog, h('div', { class: 'pz-ussd', role: 'dialog', 'aria-label': 'USSD' },
         h('p', { class: scr.busy ? 'busy' : '' }, scr.busy ? lucide('loader', 'spin') : null, scr.text),
-        field,
+        choices.length ? h('div', { class: 'pz-ussd-quick' }, choices.map(c => h('button', { type: 'button', onclick: () => { field.value = c.key; send(); } },
+          h('b', {}, c.key), ` ${c.label}`))) : null,
+        field ? h('div', { class: 'pz-ussd-field' }, field,
+          h('button', { type: 'button', class: 'pz-ussd-del', 'aria-label': 'Delete', onclick: () => { field.value = field.value.slice(0, -1); field.focus(); } }, lucide('deleteLeft'))) : null,
+        field ? h('div', { class: 'pz-ussd-keys' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map(k =>
+          h('button', { type: 'button', onclick: () => press(k) }, k))) : null,
         scr.busy ? null : h('div', { class: 'pz-ussd-btns' },
-          scr.input ? [h('button', { type: 'button', onclick: close }, 'Cancel'), h('button', { type: 'button', onclick: send }, 'Send')]
-            : h('button', { type: 'button', onclick: () => { dialog.hidden = true; S.session = null; clearTimeout(S.timer); } }, 'OK'))));
+          scr.input ? [h('button', { type: 'button', onclick: close }, 'Cancel'), h('button', { type: 'button', class: 'send', onclick: send }, 'Send')]
+            : h('button', { type: 'button', onclick: ok }, 'OK'))));
       if (field) setTimeout(() => field.focus(), 30);
+      else if (!scr.busy) dialog.querySelector('.pz-ussd-btns button').focus();
     };
+    dialog.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) { dialog.hidden = true; hangupIfOpen(); } });
     const call = () => {
       const v = typed.replace(/\s/g, '');
       if (!v) return;
