@@ -10,7 +10,7 @@ Every ID in the Track 1 brief, with its status and a link to the evidence.
 
 **One transfer per P2G payment:** "Find my bill" starts the citizen's transfer and "Confirm and pay" completes the same one; Cancel or 180 s without confirming declines it. Cancel and expiry were both tested live on 7 December (LRA-D-4865C2 declined, LRA-D-B5CB18 paid with one fresh transfer `01M98QH08XNGA8KZYNEACGZEVK`). The declined-lookup "errors" on the wallet5 Pivotal dashboard before 15:17 UTC on 7 December came from the old lookup method (a lookup transfer declined on purpose, then a second transfer to pay), not from failed payments.
 
-Screenshots are in [evidence](evidence), reports in [Demo Reports](Demo%20Reports), all 103 automated tests in [Test Results.txt](Test%20Results.txt); the 5,000-record load test has its own [result](load-test-result.txt).
+Screenshots are in [evidence](evidence), reports in [Demo Reports](Demo%20Reports), all 114 automated tests in [Test Results.txt](Test%20Results.txt); the 5,000-record load test has its own [result](load-test-result.txt).
 
 ## UC-1: G2P bulk disbursement
 
