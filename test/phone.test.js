@@ -174,3 +174,47 @@ test('portal: the phone settings carry the demo SIMs and email; issuing returns 
   process.env.PAY_CODES_ENABLED = 'false';
   try { assert.equal('pay_code' in (await issue({})), false); } finally { process.env.PAY_CODES_ENABLED = 'true'; }
 });
+
+test('how it works: the steps of a real payment light up in the order they happen, from the app\'s records', async () => {
+  const flow = async () => ok(await request(app).get('/api/phone/flow').query({ msisdn: A }));
+  const o = await issue({ citizenMsisdn: A });
+  const look = ok(await request(app).post('/api/citizen/lookup').send({ alias: 'LRA-DOM', reference: o.reference, msisdn: A }));
+  let f = await flow();
+  assert.equal(f.reference, o.reference);
+  assert.equal(f.active, true);
+  assert.deepEqual(f.steps.map(s => s.state), ['done', 'wait', 'wait', 'wait', 'wait', 'wait', 'wait', 'wait'], 'only discovery before the citizen confirms');
+  assert.match(f.steps[0].detail, /Payee found: Phone Test at /);
+  ok(await request(app).post('/api/citizen/pay').send({ msisdn: A, alias: 'LRA-DOM', reference: o.reference, amount: look.amountDue, currency: look.currency, holdId: look.holdId }));
+  await notify.processEvents();
+  f = await flow();
+  assert.equal(f.complete, true); assert.equal(f.failed, false); assert.equal(f.active, false);
+  const at = Object.fromEntries(f.steps.map(s => [s.key, Date.parse(s.at)]));
+  assert.ok(f.steps.every(s => s.state === 'done' && s.at), JSON.stringify(f.steps));
+  // Real order: lookup, then the citizen confirms, then the transfer is credited, committed, split and notified.
+  for (const [a, b] of [['discovery', 'confirm'], ['confirm', 'transfer'], ['transfer', 'credit'], ['credit', 'commit'], ['credit', 'split'], ['split', 'notify']])
+    assert.ok(at[a] <= at[b], `${a} before ${b}`);
+  const { rows: [sp] } = await db.query('SELECT * FROM split_record WHERE transfer_id::text=$1', [f.transferId]);
+  assert.equal(f.steps.find(s => s.key === 'split').split.N, sp.treasury_share);
+  assert.match(f.steps.find(s => s.key === 'commit').detail, new RegExp(`COMMITTED · transfer ${f.transferId}`));
+  assert.match(f.steps.find(s => s.key === 'notify').detail, /Receipts RA-\d{8}-\w+, RC-\d{8}-\w+/);
+});
+
+test('how it works: a refused reference shows the failed step in red with the code; only demo SIMs; off switch', async () => {
+  const r = await request(app).post('/api/citizen/lookup').send({ alias: 'LRA-DOM', reference: 'LRA-D-NOSUCH', msisdn: B });
+  assert.equal(r.status, 422);
+  const f = ok(await request(app).get('/api/phone/flow').query({ msisdn: B }));
+  assert.equal(f.steps[0].state, 'fail');
+  assert.equal(f.steps[0].code, '3204');
+  assert.match(f.steps[0].detail, /not found/i);
+  assert.ok(f.steps.slice(1).every(s => s.state === 'wait'));
+  assert.equal(f.failed, true); assert.equal(f.active, false);
+  // Not a demo SIM: refused, nothing returned. A demo SIM with no payment yet: all steps waiting.
+  const x = await request(app).get('/api/phone/flow').query({ msisdn: '231880000098' });
+  assert.equal(x.status, 403); assert.equal(x.body.steps, undefined);
+  assert.ok(ok(await request(app).get('/api/phone/flow').query({ msisdn: '231555000004' })).steps.every(s => s.state === 'wait'));
+  process.env.HOW_IT_WORKS_ENABLED = 'false';
+  try {
+    assert.equal((await request(app).get('/api/phone/flow').query({ msisdn: A })).status, 404);
+    assert.equal(ok(await request(app).get('/api/phone/config')).howItWorks, false);
+  } finally { delete process.env.HOW_IT_WORKS_ENABLED; }
+});

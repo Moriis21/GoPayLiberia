@@ -18,6 +18,7 @@
       <button type="button" role="radio" data-mode="smart" aria-checked="true">Smartphone (touch)</button>
       <button type="button" role="radio" data-mode="basic" aria-checked="false">Basic phone (keypad)</button>
     </div>
+    <button type="button" id="how-toggle" class="pz-how-btn" aria-pressed="true" aria-controls="how" hidden>Show how it works</button>
   </header>
   <main class="pz-stage">
     <section class="pz-notes" aria-label="About this page">
@@ -31,6 +32,7 @@
       </ul>
     </section>
     <div id="device" class="pz-device" aria-live="polite"></div>
+    <aside id="how" class="pz-how" aria-label="How this payment moves through Mojaloop" hidden></aside>
   </main>
   <noscript>This page needs JavaScript.</noscript>
   <script src="/app-tz.js"></script>
@@ -39,5 +41,6 @@
   <script src="/ussd-core.js"></script>
   <script src="/phone-core.js"></script>
   <script src="/phone.js"></script>
+  <script src="/phone-flow.js"></script>
 </body>
 </html>

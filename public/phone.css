@@ -176,3 +176,47 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pz-ussd-keys button:active, .pz-ussd-quick button:active { background: #DCE3E9; }
 .pz-ussd-btns { flex: none; }
 .pz-ussd-btns button.send { color: #fff; background: var(--green); border-radius: 22px; }
+
+/* "How this payment moves through Mojaloop" panel */
+.pz-how-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--green); border-radius: 10px; background: #fff; color: var(--green); font-weight: 700; font-size: 13px; }
+.pz-how-btn[aria-pressed="true"] { background: #EAF5EF; }
+.pz-how { width: 470px; max-height: calc(100vh - 40px); overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; box-shadow: 0 16px 40px rgba(18, 33, 46, .12); }
+.pz-how[hidden] { display: none; }
+.pz-stage:has(.pz-how:not([hidden])) .pz-notes { display: none; }
+.pf-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pf-top h2 { margin: 0; font-size: 18px; line-height: 1.3; }
+.pf-close { width: 44px; height: 44px; flex: none; border: 0; background: #F1F4F7; border-radius: 22px; display: none; place-items: center; font-size: 18px; }
+.pf-sub { margin: 2px 0 8px; color: var(--muted); font-size: 13px; }
+.pf-diagram { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; align-items: stretch; }
+.pf-box { border: 1px solid #CFDAE4; border-radius: 8px; padding: 3px 10px; background: #F8FAFC; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.pf-box b { font-size: 13px; } .pf-box small { font-size: 11px; color: var(--muted); text-align: right; }
+.pf-arrow { position: relative; height: 13px; margin-left: 24px; border-left: 2px solid #C5D0DA; }
+.pf-arrow::after { content: ''; position: absolute; left: -6px; bottom: -1px; border: 5px solid transparent; border-top: 6px solid #C5D0DA; border-bottom: 0; }
+.pf-arrow i { display: none; position: absolute; left: -4px; width: 6px; height: 6px; border-radius: 3px; background: var(--green); animation: pfdot 1s linear infinite; }
+.pf-arrow.moving { border-left-color: var(--green); }
+.pf-arrow.moving::after { border-top-color: var(--green); }
+.pf-arrow.moving i { display: block; }
+.pf-arrow i:nth-child(2) { animation-delay: .33s; } .pf-arrow i:nth-child(3) { animation-delay: .66s; }
+@keyframes pfdot { from { top: -3px; opacity: 0; } 20% { opacity: 1; } to { top: 10px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pf-arrow i { animation: none; top: 6px; } }
+.pf-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pf-step { display: flex; gap: 10px; padding: 6px 10px; border-radius: 10px; background: #F4F6F8; color: #7A8794; }
+.pf-step.done { background: #EAF5EF; color: var(--ink); }
+.pf-step.fail { background: #FDECEC; color: #8A1C1C; }
+.pf-num { width: 24px; height: 24px; flex: none; border-radius: 12px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: #DCE2E8; color: #5E6B78; }
+.pf-step.done .pf-num { background: var(--green); color: #fff; }
+.pf-step.fail .pf-num { background: #C62828; color: #fff; }
+.pf-step > div { flex: 1; min-width: 0; }
+.pf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.pf-head b { font-size: 13.5px; }
+.pf-head code { font-size: 11.5px; background: rgba(0, 0, 0, .05); padding: 1px 5px; border-radius: 4px; }
+.pf-head time, .pf-wait { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pf-step.done time { color: var(--green); font-weight: 700; }
+.pf-step p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.pf-code { font-weight: 700; }
+.pf-note { margin: 12px 0 0; font-size: 11.5px; color: var(--muted); }
+@media (max-width: 1099px) {
+  .pz-how { position: fixed; inset: 0; z-index: 50; width: auto; max-height: none; border-radius: 0; border: 0; padding: 14px 16px 24px; }
+  .pf-close { display: grid; }
+  body.pf-open { overflow: hidden; }
+}
