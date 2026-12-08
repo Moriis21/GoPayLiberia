@@ -223,8 +223,8 @@ Settlement summary, window PIVOTAL, payer team5: team8 LRD 2 / 4.00; wallet5 LRD
 | 7 Dec | TM52026 | Driver's licence | LRD 2,500.00 | typed, one-transfer flow | `01M98HPPQ4Z82B3KWZQQPPR2GA` | 375.00 / 100.00 / 10.00 / 20.25 / 1,994.75 |
 | 7 Dec | LRA-D-4865C2 | Business registration | USD 1.00 | Cancel test: Find my bill, then Cancel | `01M98QAG7XDSP7V1DRGM7Q630A` declined (4101) | Not paid, reference UNPAID, no split |
 | 7 Dec | LRA-D-B5CB18 | Business registration | USD 1.00 | Expiry test: held `01M98QAWTZMDG1Z0KDSSG5B4QY` declined after 180 s, then paid | `01M98QH08XNGA8KZYNEACGZEVK` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
-| 7 Dec | LRA-D-106C4C | Business registration | USD 1.00 | not recorded | `01M99AX3SX6PFM5QWJDR62PV6K` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
-| 7 Dec | LRA-D-2569FC | Business registration | USD 1.00 | not recorded | `01M99DT1YYF39DYW507C03KHEP` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
+| 7 Dec | LRA-D-106C4C | Business registration | USD 1.00 | USSD (live, basic phone) | `01M99AX3SX6PFM5QWJDR62PV6K` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
+| 7 Dec | LRA-D-2569FC | Business registration | USD 1.00 | Phone simulator | `01M99DT1YYF39DYW507C03KHEP` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
 | 8 Dec | CUS-0824 | Driver's licence | LRD 2,500.00 | not recorded | `01M99FNSVFJJRKP654KNHVRFFY` | 375.00 / 100.00 / 10.00 / 20.25 / 1,994.75 |
 | 8 Dec | LRA-D-21F7A4 | Business registration | USD 1.00 | **USSD** | `01M99M2DEV03NAXZP7D8AWPKY5` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
 
