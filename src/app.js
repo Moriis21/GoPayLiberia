@@ -37,6 +37,10 @@ function buildApp() {
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
   app.post('/api/auth/login', wrap(async (req, res) => {
+    // Input check only: the password itself is checked by auth.login as before.
+    const b = req.body || {};
+    if (typeof b.username !== 'string' || !b.username.trim()) throw new HttpError(400, 'Enter your username');
+    if (typeof b.password !== 'string' || !b.password) throw new HttpError(400, 'Enter your password');
     const { user, token } = await auth.login(req.body.username, req.body.password);
     res.cookie(auth.COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: process.env.COOKIE_SECURE === 'true', maxAge: 12 * 3600 * 1000 });
     res.json({ user, token });

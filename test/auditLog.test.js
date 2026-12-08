@@ -68,7 +68,11 @@ test('every sign-in type is recorded, with the reason for a failure', async () =
   for (const u of ['admin', 'mof.maker', 'mof.checker', 'lra.revenue']) U[u] = await signIn(u);
   await request(app).post('/api/auth/login').send({ username: 'mof.maker', password: 'not-the-password' });
   await request(app).post('/api/auth/login').send({ username: 'nobody.here', password: 'whatever-it-is' });
-  await request(app).post('/api/auth/login').send({ username: 'mof.checker' });
+  const empty = await request(app).post('/api/auth/login').send({ username: 'mof.checker' });
+  assert.equal(empty.status, 400);
+  assert.equal(empty.body.error, 'Enter your password');
+  assert.equal((await request(app).post('/api/auth/login').send({ username: 'mof.checker', password: '' })).status, 400);
+  assert.equal((await request(app).post('/api/auth/login').send({ password: 'x' })).body.error, 'Enter your username');
   const out = await signIn('mof.checker');
   ok(await out.post('/api/auth/logout'));
   await U['mof.maker'].post('/api/auth/password').send({ currentPassword: 'wrong-current-1', newPassword: 'another-new-pass-9' });
