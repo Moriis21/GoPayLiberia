@@ -225,3 +225,33 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pz-full.pz-doc { justify-content: flex-start; padding: 100px 10px 12px; gap: 10px; background: #2A3440; }
 .pz-doc iframe { flex: 1; width: 100%; border: 0; border-radius: 6px; background: #fff; }
 .pz-doc-open { color: #fff; font-size: 14px; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border: 1px solid #8FA2B5; border-radius: 22px; text-decoration: none; }
+
+/* Network status bar and text modes (BASIC_PHONE_REALISM_ENABLED) */
+.ph-net { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.ph-op { font-weight: 600; }
+.ph-bars { display: inline-flex; gap: 1px; align-items: flex-end; height: 10px; }
+.ph-bars i { width: 3px; background: currentColor; display: block; border-radius: 1px; }
+.ph-bars i:nth-child(1) { height: 3px; } .ph-bars i:nth-child(2) { height: 5px; } .ph-bars i:nth-child(3) { height: 8px; } .ph-bars i:nth-child(4) { height: 10px; }
+.ph-bars i.off { opacity: .25; }
+.ph-type { font-size: .9em; font-weight: 700; }
+.ph-batt { display: inline-block; width: 18px; height: 9px; border: 1.5px solid currentColor; border-radius: 2px; position: relative; padding: 1px; }
+.ph-batt::after { content: ""; position: absolute; right: -4px; top: 2px; width: 2px; height: 3px; background: currentColor; border-radius: 0 1px 1px 0; }
+.ph-batt i { display: block; height: 100%; width: 80%; background: currentColor; border-radius: 1px; }
+.pb-status .ph-net { gap: 3px; } .pb-status .ph-bars i { width: 2px; } .pb-status .ph-batt { width: 14px; height: 7px; border-width: 1px; }
+.pz-status .pz-net { font-size: 12px; }
+.pb-status-r { display: inline-flex; gap: 5px; align-items: center; }
+.pb-mode { border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; font-weight: 700; line-height: 1.2; }
+.pb-softk { appearance: none; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; min-height: 20px; min-width: 36px; text-align: left; }
+.pb-softk.r { text-align: right; }
+.pb-line u { text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.pb-sym b { background: currentColor; } .pb-sym b { color: #C5D3B4; background: #1F2A18; }
+/* During a USSD session the status bar stays visible above the pop-up. */
+.pz-device.smart.real .pz-ussd-wrap { top: var(--pz-status-h, 40px); }
+/* Smartphone: operator under the time (left of the notch); bars, 4G and battery on the right. */
+.pz-left { display: inline-flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+.pz-op { font-size: 10px; font-weight: 600; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.pz-net .ph-op { display: none; }
+/* Basic phone: a long operator name is shortened so the time always fits. */
+.pb-status { gap: 4px; align-items: center; } .pb-status .pb-net { min-width: 0; overflow: hidden; }
+.pb-status .ph-op { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100px; }
+.pb-status .ph-net { min-width: 0; } .pb-status-r { flex: none; }

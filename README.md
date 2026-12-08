@@ -325,6 +325,14 @@ An extra for the demo, off unless `PHONE_SIMULATOR_ENABLED=true`. `/phone.html` 
 
 Screenshots: [home](docs/evidence/Phone%20Simulator%20Home.png), [SMS notification](docs/evidence/Phone%20Simulator%20SMS%20Notification.png), [email](docs/evidence/Phone%20Simulator%20Email.png), [Pay now in the wallet](docs/evidence/Phone%20Simulator%20Pay%20Now%20Wallet.png), [USSD dialog](docs/evidence/Phone%20Simulator%20USSD%20Dialog.png), [basic phone SMS](docs/evidence/Phone%20Simulator%20Basic%20Phone%20SMS.png).
 
+### Basic phone realism (extra)
+
+Behind `BASIC_PHONE_REALISM_ENABLED` (on by default), the same on `/ussd.html` and the basic phone in `/phone.html` (shared rules in `public/keypad-core.js`):
+
+- **Delete:** C deletes one character per press; holding it for 0.8 seconds clears the entry. While typing, the right soft key shows "Back" and also deletes; on an empty field it goes back a screen. Backspace on a laptop still works.
+- **Text modes** (reference field only): # cycles 123, abc, Abc, ABC, shown at the top right of the screen. Letters by multi-tap (2 = a b c ... 9 = w x y z): the same key within 0.8 seconds cycles the letter, which is underlined until a pause confirms it. * opens a symbols list (- / . @ _ + , : ?); 0 is a space and 1 gives . , - in letter modes. The reference field starts in ABC, so a reference such as LRA-D-83DB2E can be typed in full; the PIN and menu answers take digits only. Dialling from the idle screen types * and # as they are. [Screenshot](docs/evidence/Basic%20Phone%20Text%20Mode.png).
+- **Network status bar** on both phones: the operator of the chosen SIM (`PHONE_NETWORKS`, plain names only, no logos), 4 signal bars with a small flicker between 3 and 4, the network type (basic phone `PHONE_BASIC_NETWORK_TYPE` 2G or 3G, default 3G; smartphone 4G), battery and the time in APP_TIMEZONE. It stays visible during a USSD session. [Screenshot](docs/evidence/Phone%20Status%20Bar.png).
+
 ### Official receipt (extra)
 
 One official receipt for every channel, behind `OFFICIAL_RECEIPTS_ENABLED` (on by default). An A5 PDF in GoPay colours with the GoPay Liberia logo and the agency name: receipt number, reference, pay code, service, payment type, taxpayer, amount, fee 0.00, date and time (APP_TIMEZONE), paid from (wallet DFSP and the number masked, for example ****8989), payment channel (Wallet app, USSD or Pay now), the short Mojaloop transfer ID, and a QR code and line to verify it at `/verify/<receipt no>`. The agency copy is the same receipt marked "Agency copy". [Example](docs/evidence/Official%20Receipt%20PDF.png).
@@ -346,7 +354,7 @@ In Notification settings, admins see whether real email is ON (with the mail ser
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 96 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone and 9 for the phone simulator. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 103 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone and 9 for the phone simulator. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 

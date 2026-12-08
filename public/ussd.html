@@ -18,7 +18,7 @@
         assigned by the mobile network operator or a USSD aggregator.</p>
       <ul class="u-keys">
         <li>Type with the keypad or your keyboard. <kbd>Enter</kbd> = Send, <kbd>Esc</kbd> = End, <kbd>Backspace</kbd> = Clear.</li>
-        <li>Letters in a reference: press a key quickly several times, like a basic phone (2 for A, B, C; 1 twice for a dash).</li>
+        <li id="letters-help">Letters in a reference: press a key quickly several times, like a basic phone (2 for A, B, C; 1 twice for a dash).</li>
         <li>The session closes after 180 seconds, like a real USSD session.</li>
       </ul>
     </section>
@@ -31,10 +31,10 @@
         <div class="u-speaker" aria-hidden="true"></div>
         <div class="u-brand" aria-hidden="true">GoPay</div>
         <div class="u-screen" id="screen">
-          <div class="u-status" aria-hidden="true"><span>Network</span><span id="clock">--:--</span></div>
+          <div class="u-status" aria-hidden="true"><span id="net">Network</span><span class="u-status-r"><span id="mode" class="u-mode" hidden></span><span id="clock">--:--</span></span></div>
           <pre class="u-text" id="text" aria-live="polite"></pre>
           <div class="u-line" id="line" aria-hidden="true"></div>
-          <div class="u-soft" aria-hidden="true"><span id="softL">Clear</span><span id="softR">Send</span></div>
+          <div class="u-soft" aria-hidden="true"><button type="button" class="u-softk" id="softL" tabindex="-1">Clear</button><button type="button" class="u-softk" id="softR" tabindex="-1">Send</button></div>
         </div>
         <div class="u-calls">
           <button type="button" class="u-key u-send" id="send" aria-label="Send">
@@ -52,6 +52,7 @@
     </section>
   </main>
   <script src="/app-tz.js"></script>
+  <script src="/keypad-core.js"></script>
   <script src="/ussd-core.js"></script>
   <script src="/ussd.js"></script>
 </body>

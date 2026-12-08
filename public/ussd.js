@@ -1,7 +1,9 @@
 // The basic-phone screen around the USSD session in ussd-core.js: keypad, display, SIM choice and the 180 s timer.
+// With BASIC_PHONE_REALISM_ENABLED (on by default) the keypad types like a real basic phone (keypad-core.js: delete and
+// hold-to-clear, text modes, multi-tap letters, symbols) and the status bar shows the SIM's operator, signal and network.
 (function () {
   const $ = id => document.getElementById(id);
-  const text = $('text'), line = $('line'), timerEl = $('timer'), softR = $('softR');
+  const text = $('text'), line = $('line'), timerEl = $('timer'), softL = $('softL'), softR = $('softR'), modeEl = $('mode');
   const KEYS = [['1', '-'], ['2', 'abc'], ['3', 'def'], ['4', 'ghi'], ['5', 'jkl'], ['6', 'mno'], ['7', 'pqrs'], ['8', 'tuv'], ['9', 'wxyz'], ['*', ''], ['0', '+'], ['#', '']];
   const RECEIPTS = 'gopay.ussd.last';
   const store = {
@@ -17,11 +19,48 @@
   };
 
   let cfg = { enabled: false, shortCode: '*227#', sessionSeconds: 180, demoPin: true };
-  let session = null, typed = '', mask = false, busy = false, deadline = 0, tick = null;
+  let net = null;   // network settings; null = realism off (the keypad works as before)
+  let session = null, typed = '', mask = false, busy = false, deadline = 0, tick = null, screenText = '', inputOn = true;
+  const E = Keypad.Entry();
 
-  function render(screenText, opts = {}) {
-    text.textContent = screenText;
+  // ---------- Realism (keypad-core.js) ----------
+  function paint() {
+    if (!net) return;
+    const v = E.view();
+    typed = v.text;
+    if (v.symbols) Keypad.paintSymbols(text, v, 'u-sym'); else if (text.textContent !== screenText) text.textContent = screenText;
+    if (!inputOn) line.textContent = ''; else Keypad.paintLine(line, v, mask);
+    modeEl.hidden = !v.mode; modeEl.textContent = v.mode || '';
+    softL.textContent = session ? (inputOn ? 'Send' : 'OK') : 'Call';
+    softR.textContent = v.symbols || v.text ? 'Back' : (session ? 'Back' : '');
+  }
+  // The letter being chosen stops being underlined after the pause.
+  let settleTimer = null;
+  function paintSoon() { paint(); clearTimeout(settleTimer); settleTimer = setTimeout(paint, Keypad.TAP_MS + 20); }
+  function realKey(k) {
+    if (busy || !cfg.enabled) return;
+    if (!session && !inputOn) idle();
+    E.press(k); paintSoon();
+  }
+  function realBack() {
+    if (busy) return;
+    if (E.symbolsOpen || E.text) { E.del(); return paint(); }
+    if (session) return end();   // empty field: back a screen (closes the USSD session)
+  }
+  function realClearAll() { if (!busy) { E.clear(); paint(); } }
+  function statusBar() {
+    if (!net) return;
+    const el = $('net');
+    el.textContent = '';
+    el.appendChild(Keypad.netBar(document, { operator: Keypad.operatorFor(net, msisdn()), type: net.basic, level: Keypad.bars() }));
+  }
+
+  function render(scrText, opts = {}) {
+    screenText = scrText;
+    text.textContent = scrText;
     mask = !!opts.mask;
+    inputOn = opts.input !== false;
+    if (net) { E.setKind(Keypad.kindFor(session, opts)); return paint(); }
     line.textContent = opts.input === false ? '' : (mask ? '*'.repeat(typed.length) : typed) + '_';
     softR.textContent = session ? 'Send' : 'Call';
   }
@@ -43,15 +82,17 @@
   function finish(scr) {
     if (!scr) return;
     stopTimer(); typed = '';
-    render(scr.text, { input: false });
     session = null;
+    render(scr.text, { input: false });
   }
   function msisdn() { return $('sim').value; }
 
   async function send() {
     if (busy || !cfg.enabled) return;
-    const value = typed;
-    typed = '';
+    if (net && E.symbolsOpen) { E.pickSymbol(); return paint(); }
+    if (net && !session && !inputOn) return idle();
+    const value = net ? E.text : typed;
+    typed = ''; if (net) E.clear();
     busy = true;
     line.textContent = '';
     text.textContent = session ? 'Please wait...' : 'USSD code running...';
@@ -81,6 +122,7 @@
   // Not on the PIN screen, where every press is a digit.
   let lastKey = null, lastAt = 0, cycle = 0;
   function tap(k, letters) {
+    if (net) return realKey(k);
     const now = Date.now();
     if (!mask && letters && k === lastKey && now - lastAt < 900 && typed.length) {
       const opts = [k, ...letters.toUpperCase()];
@@ -92,6 +134,7 @@
   }
   function clearKey() {
     if (busy) return;
+    if (net) { E.del(); return paint(); }
     typed = typed.slice(0, -1);
     line.textContent = (mask ? '*'.repeat(typed.length) : typed) + '_';
   }
@@ -107,30 +150,48 @@
   }
   $('send').addEventListener('click', send);
   $('end').addEventListener('click', end);
-  $('clear').addEventListener('click', clearKey);
+  // C: one character per press; held for 0.8 s it clears the whole entry (realism). Before: one character per click.
+  $('clear').addEventListener('click', () => { if (!net) clearKey(); });
+  Keypad.holdKey($('clear'), { tap: () => { if (net) clearKey(); }, hold: () => { if (net) realClearAll(); } });
+  softL.addEventListener('click', () => { if (net) send(); });
+  softR.addEventListener('click', () => { if (net) realBack(); });
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'SELECT') return;
-    if (/^[0-9*#]$/.test(e.key) || (!mask && /^[A-Za-z-]$/.test(e.key))) { press(e.key.toUpperCase()); e.preventDefault(); }
-    else if (e.key === 'Enter') { send(); e.preventDefault(); }
+    if (net && E.symbolsOpen && /^Arrow(Down|Right|Up|Left)$/.test(e.key)) {
+      E.moveSymbol(e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1); paint(); e.preventDefault(); return;
+    }
+    if (net) {
+      if (/^[0-9*#]$/.test(e.key)) { realKey(e.key); e.preventDefault(); return; }
+      if (/^[A-Za-z\-/.@_+,:?]$/.test(e.key) && E.kind === 'text') { E.typeChar(e.key); paint(); e.preventDefault(); return; }
+    } else if (/^[0-9*#]$/.test(e.key) || (!mask && /^[A-Za-z-]$/.test(e.key))) { press(e.key.toUpperCase()); e.preventDefault(); return; }
+    if (e.key === 'Enter') { send(); e.preventDefault(); }
     else if (e.key === 'Escape') { end(); e.preventDefault(); }
     else if (e.key === 'Backspace') { clearKey(); e.preventDefault(); }
   });
   // Changing the SIM ends a running session.
-  $('sim').addEventListener('change', () => { if (session) end(); else idle(); });
+  $('sim').addEventListener('change', () => { statusBar(); if (session) end(); else idle(); });
   window.addEventListener('pagehide', () => { if (session) session.hangup(); });
 
-  const clock = () => { $('clock').textContent = new Date().toTimeString().slice(0, 5); };
+  // Time in the app's time zone (APP_TIMEZONE).
+  const clockText = () => new Intl.DateTimeFormat('en-GB', { timeZone: window.APP_TZ || 'Africa/Monrovia', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  const clock = () => { $('clock').textContent = clockText(); };
   clock(); setInterval(clock, 10000);
 
   (async () => {
-    const [c, a] = await Promise.all([api('GET', '/api/ussd/config'), api('GET', '/api/citizen/accounts')]);
+    const [c, a, n] = await Promise.all([api('GET', '/api/ussd/config'), api('GET', '/api/citizen/accounts'), api('GET', '/api/ussd/networks')]);
     if (c.status === 200) cfg = c.body;
+    if (n.status === 200 && n.body && n.body.enabled) net = n.body;
     for (const acct of (a.body || [])) {
       const o = document.createElement('option');
       o.value = acct.msisdn; o.textContent = acct.name ? `${acct.msisdn} (${acct.name})` : acct.msisdn;
       $('sim').appendChild(o);
     }
     document.querySelectorAll('.u-code').forEach(e => { e.textContent = cfg.shortCode; });
+    if (net) {
+      softL.textContent = 'Call';
+      $('letters-help').textContent = 'Letters in a reference: # changes 123, abc, Abc, ABC (shown on the screen); press a key quickly several times (2 for A, B, C); * opens symbols such as the dash. C deletes one character; hold it to clear.';
+      statusBar(); setInterval(statusBar, 4000);
+    }
     if (!cfg.enabled) { $('off').hidden = false; render('USSD is\nswitched off', { input: false }); return; }
     idle();
   })();

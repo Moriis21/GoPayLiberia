@@ -34,20 +34,32 @@
   const clock = v => P.clock(v || Date.now(), tz);
   const unreadOf = ch => { const r = readSet(); return S.messages.filter(m => m.channel === ch && !r.has(m.id)); };
 
+  // Smartphone status bar (BASIC_PHONE_REALISM_ENABLED): the SIM's operator, signal (3 or 4 bars), 4G and battery.
+  function smartStatus() {
+    const el = document.querySelector('.pz-net');
+    if (!el || !S.net) return;
+    el.textContent = '';
+    el.appendChild(Keypad.netBar(document, { operator: Keypad.operatorFor(S.net, S.msisdn), type: S.net.smart, level: Keypad.bars() }));
+    const op = document.querySelector('.pz-op'); if (op) op.textContent = Keypad.operatorFor(S.net, S.msisdn);   // under the time, clear of the notch
+    const bar = el.closest('.pz-status');
+    if (bar && screenEl) screenEl.style.setProperty('--pz-status-h', `${Math.ceil(bar.getBoundingClientRect().bottom - screenEl.getBoundingClientRect().top)}px`);
+  }
+
   // ---------- Frame ----------
   let screenEl, appEl, bannerEl, timeEl;
   function frame() {
     const dev = $('device');
-    dev.className = `pz-device ${S.mode}`;
+    dev.className = `pz-device ${S.mode}${S.net ? ' real' : ''}`;
     if (S.mode === 'basic') return basic.build(dev);
     timeEl = h('span', { class: 'pz-time' }, clock());
     bannerEl = h('button', { class: 'pz-banner', type: 'button', hidden: true });
     appEl = h('div', { class: 'pz-app' });
     screenEl = h('div', { class: 'pz-screen' },
-      h('div', { class: 'pz-status' }, timeEl, h('span', { class: 'pz-icons' }, h('small', {}, 'Network'), lucide('signal'), lucide('batteryFull'))),
+      h('div', { class: 'pz-status' }, S.net ? h('span', { class: 'pz-left' }, timeEl, h('small', { class: 'pz-op' })) : timeEl, S.net ? h('span', { class: 'pz-icons pz-net' }) : h('span', { class: 'pz-icons' }, h('small', {}, 'Network'), lucide('signal'), lucide('batteryFull'))),
       bannerEl, appEl,
       h('button', { class: 'pz-homebar', type: 'button', 'aria-label': 'Home', onclick: home }));
     put(dev, h('div', { class: 'pz-phone' }, h('div', { class: 'pz-notch' }), screenEl));
+    smartStatus();
     home();
   }
   function open(app, ...content) {
@@ -267,12 +279,31 @@
   }
 
   // ---------- Basic phone: keypad, small screen, USSD and Messages ----------
+  // With BASIC_PHONE_REALISM_ENABLED (S.net set) the keypad types through keypad-core.js, like /ussd.html: C deletes (hold
+  // to clear), the right soft key is Back, # changes the text mode and * opens symbols in the reference field.
   const basic = (() => {
-    let lcd, line, soft, typed = '', mode = 'idle', last = null, list = [];
+    let lcd, line, soft, back, modeEl, typed = '', mode = 'idle', last = null, list = [];
+    const E = Keypad.Entry();
     const KEYS = [['1', ''], ['2', 'abc'], ['3', 'def'], ['4', 'ghi'], ['5', 'jkl'], ['6', 'mno'], ['7', 'pqrs'], ['8', 'tuv'], ['9', 'wxyz'], ['*', ''], ['0', '+'], ['#', '']];
     const smsList = () => S.messages.filter(m => m.channel === 'SMS');
+    const masked = () => !!(last && last.mask && mode === 'ussd');
+    let screenText = '', inputOn = true, settle = null;
+    function paint() {
+      const v = E.view();
+      typed = v.text;
+      if (v.symbols) Keypad.paintSymbols(lcd, v, 'pb-sym'); else if (lcd.textContent !== screenText) lcd.textContent = screenText;
+      if (!inputOn) line.textContent = ''; else Keypad.paintLine(line, v, masked());
+      modeEl.hidden = !v.mode; modeEl.textContent = v.mode || '';
+      back.textContent = v.symbols || v.text || ['ussd', 'list', 'sms'].includes(mode) ? 'Back' : '';
+    }
     function render(text, input) {
+      screenText = text;
       lcd.textContent = text;
+      inputOn = input !== false;
+      if (S.net) {
+        E.setKind(mode === 'ussd' ? Keypad.kindFor(S.session, last) : mode === 'idle' ? 'dial' : 'number');
+        return paint();
+      }
       line.textContent = input === false ? '' : `${last && last.mask ? '*'.repeat(typed.length) : typed}_`;
     }
     function idle() {
@@ -301,6 +332,8 @@
       soft.textContent = scr.done ? 'OK' : 'Send';
     }
     async function send() {
+      if (S.net && E.symbolsOpen) { E.pickSymbol(); return paint(); }
+      if (S.net) typed = E.text;
       if (mode === 'idle') {
         const v = typed.replace(/\s/g, '');
         if (!v) return smsList().some(m => !readSet().has(m.id)) ? showSms(smsList().find(m => !readSet().has(m.id))) : showList();
@@ -312,36 +345,64 @@
         return reply(typed, show);
       }
       if (mode === 'list') { const m = list[Number(typed) - 1]; return m ? showSms(m) : showList(); }
-      if (mode === 'sms') { const u = P.segments(showSms.current.body).find(x => x.kind === 'ussd'); return u ? (typed = u.text, mode = 'idle', send()) : showList(); }
+      if (mode === 'sms') { const u = P.segments(showSms.current.body).find(x => x.kind === 'ussd'); return u ? (mode = 'idle', S.net ? (E.setKind('dial'), E.text = u.text) : (typed = u.text), send()) : showList(); }
       if (mode === 'done') { S.session = null; clearTimeout(S.timer); return idle(); }
     }
     function end() { hangupIfOpen(); idle(); }
     function key(k) {
       if (mode === 'busy') return;
       if (mode === 'done' || mode === 'sms') { if (mode === 'done') { S.session = null; return idle(); } return; }
-      typed += k; line.textContent = `${last && last.mask && mode === 'ussd' ? '*'.repeat(typed.length) : typed}_`;
+      if (S.net) { E.press(k); paint(); clearTimeout(settle); settle = setTimeout(paint, Keypad.TAP_MS + 20); return; }
+      typed += k; line.textContent = `${masked() ? '*'.repeat(typed.length) : typed}_`;
     }
-    function clear() { typed = typed.slice(0, -1); line.textContent = `${last && last.mask && mode === 'ussd' ? '*'.repeat(typed.length) : typed}_`; }
+    function clear() {
+      if (S.net) { E.del(); return paint(); }
+      typed = typed.slice(0, -1); line.textContent = `${masked() ? '*'.repeat(typed.length) : typed}_`;
+    }
+    function clearAll() { if (S.net) { E.clear(); paint(); } }
+    // Right soft key: deletes while there is text; on an empty field it goes back a screen.
+    function goBack() {
+      if (!S.net) return;
+      if (E.symbolsOpen || E.text) return clear();
+      if (mode === 'ussd') return end();
+      if (mode === 'list' || mode === 'done') { S.session = null; return idle(); }
+      if (mode === 'sms') return showList();
+    }
+    function statusBar() {
+      const el = document.querySelector('.pb-net');
+      if (!el || !S.net) return;
+      el.textContent = '';
+      el.appendChild(Keypad.netBar(document, { operator: Keypad.operatorFor(S.net, S.msisdn), type: S.net.basic, level: Keypad.bars() }));
+    }
     function build(dev) {
       lcd = h('pre', { class: 'pb-lcd' });
       line = h('div', { class: 'pb-line' });
-      soft = h('span', {}, 'Call');
-      const screen = h('div', { class: 'pb-screen' }, h('div', { class: 'pb-status' }, h('span', {}, 'Network'), h('span', { class: 'pb-time' }, clock())), lcd, line,
-        h('div', { class: 'pb-soft' }, h('span', {}, 'Clear'), soft));
+      soft = h('button', { type: 'button', class: 'pb-softk', tabindex: '-1', onclick: () => { if (S.net) send(); } }, 'Call');
+      back = h('button', { type: 'button', class: 'pb-softk r', tabindex: '-1', onclick: goBack }, S.net ? '' : 'Clear');
+      modeEl = h('span', { class: 'pb-mode', hidden: true });
+      const screen = h('div', { class: 'pb-screen' },
+        h('div', { class: 'pb-status' }, h('span', { class: 'pb-net' }, 'Network'), h('span', { class: 'pb-status-r' }, modeEl, h('span', { class: 'pb-time' }, clock()))), lcd, line,
+        S.net ? h('div', { class: 'pb-soft' }, soft, back) : h('div', { class: 'pb-soft' }, h('span', {}, 'Clear'), soft));
+      const cKey = h('button', { type: 'button', class: 'pb-k', 'aria-label': 'Clear', onclick: () => { if (!S.net) clear(); } }, 'C');
+      Keypad.holdKey(cKey, { tap: () => { if (S.net) clear(); }, hold: clearAll });
       put(dev, h('div', { class: 'pb-phone' }, h('div', { class: 'pb-ear' }), h('div', { class: 'pb-brand' }, 'GoPay'), screen,
         h('div', { class: 'pb-ctl' }, h('button', { type: 'button', class: 'pb-k call', 'aria-label': 'Send', onclick: send }, lucide('phone')),
-          h('button', { type: 'button', class: 'pb-k', 'aria-label': 'Clear', onclick: clear }, 'C'),
+          cKey,
           h('button', { type: 'button', class: 'pb-k end', 'aria-label': 'End', onclick: end }, lucide('phone'))),
         h('div', { class: 'pb-keys' }, KEYS.map(([k, l]) => h('button', { type: 'button', class: 'pb-k', onclick: () => key(k) }, h('b', {}, k), h('small', {}, l))))));
+      statusBar();
       idle();
     }
     function alert() { if (mode === 'idle' && !typed && lcd) idle(); }
     function onKey(e) {
       if (S.mode !== 'basic' || e.target.closest('.pz-top')) return;
+      if (S.net && E.symbolsOpen && /^Arrow(Down|Right|Up|Left)$/.test(e.key)) { e.preventDefault(); E.moveSymbol(/Down|Right/.test(e.key) ? 1 : -1); return paint(); }
       if (e.key === 'Enter') { e.preventDefault(); send(); } else if (e.key === 'Escape') end(); else if (e.key === 'Backspace') clear();
-      else if (/^[0-9*#A-Za-z-]$/.test(e.key)) key(e.key.toUpperCase());
+      else if (S.net && /^[0-9*#]$/.test(e.key)) key(e.key);
+      else if (S.net && /^[A-Za-z\-/.@_+,:?]$/.test(e.key) && E.kind === 'text' && !['done', 'sms', 'busy'].includes(mode)) { E.typeChar(e.key); paint(); }
+      else if (!S.net && /^[0-9*#A-Za-z-]$/.test(e.key)) key(e.key.toUpperCase());
     }
-    return { build, alert, onKey, time: () => { const t = document.querySelector('.pb-time'); if (t) t.textContent = clock(); if (mode === 'idle' && !typed && lcd) idle(); } };
+    return { build, alert, onKey, statusBar, time: () => { const t = document.querySelector('.pb-time'); if (t) t.textContent = clock(); if (mode === 'idle' && !typed && lcd) idle(); } };
   })();
   document.addEventListener('keydown', e => basic.onKey(e));
 
@@ -361,7 +422,8 @@
   }
 
   async function startPage() {
-    const [cfg, ussdCfg, accounts] = await Promise.all([api('GET', '/api/phone/config'), api('GET', '/api/ussd/config'), api('GET', '/api/citizen/accounts')]);
+    const [cfg, ussdCfg, accounts, nets] = await Promise.all([api('GET', '/api/phone/config'), api('GET', '/api/ussd/config'), api('GET', '/api/citizen/accounts'), api('GET', '/api/ussd/networks').catch(() => null)]);
+    S.net = nets && nets.status === 200 && nets.body && nets.body.enabled ? nets.body : null;
     if (cfg.status !== 200 || !cfg.body.enabled) { put($('device'), h('p', { class: 'pz-off' }, 'The citizen phone simulator is switched off on this server.')); return; }
     S.ussd = ussdCfg.body || { shortCode: '*227#', demoPin: true };
     S.sims = (accounts.body || []).map(a => ({ msisdn: a.msisdn, name: a.name }));
@@ -389,6 +451,7 @@
     fit(); addEventListener('resize', fit);
     setInterval(poll, POLL_MS);
     setInterval(() => { if (timeEl) timeEl.textContent = clock(); basic.time(); }, 20000);
+    if (S.net) setInterval(() => { if (S.mode === 'smart') smartStatus(); else basic.statusBar(); }, 4000);   // the signal flickers between 3 and 4 bars
   }
   startPage();
 })();

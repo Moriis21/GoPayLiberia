@@ -18,6 +18,25 @@ r.get('/config', (_req, res) => {
     ...(require('../p2g/officialReceipt').enabled() ? { officialReceipt: true } : {}) });   // final screen points to the receipt SMS   // direct dial *227*<pay code>#, only when pay codes are on
 });
 
+// Basic phone realism (BASIC_PHONE_REALISM_ENABLED, on by default): text modes on the keypad and a network status bar.
+// Each demo SIM has its own operator (PHONE_NETWORKS, plain names only); the basic phone shows 2G or 3G, the smartphone 4G.
+const DEFAULT_NETWORKS = '89898989=Lonestar Cell MTN,181818118=Orange Liberia,28282828=Lonestar Cell MTN';
+const realism = () => String(process.env.BASIC_PHONE_REALISM_ENABLED ?? 'true').trim().toLowerCase() !== 'false';
+function networks() {
+  const out = {};
+  for (const pair of String(process.env.PHONE_NETWORKS || DEFAULT_NETWORKS).split(',')) {
+    const [num, ...name] = pair.split('=');
+    const n = String(num || '').replace(/\D/g, ''), op = name.join('=').replace(/[^A-Za-z0-9 .&'-]/g, '').trim().slice(0, 24);
+    if (n && op) out[n] = op;
+  }
+  return out;
+}
+r.get('/networks', (_req, res) => {
+  if (!realism()) return res.json({ enabled: false });
+  const basic = String(process.env.PHONE_BASIC_NETWORK_TYPE || '3G').trim().toUpperCase() === '2G' ? '2G' : '3G';
+  res.set('Cache-Control', 'no-cache').json({ enabled: true, networks: networks(), fallback: 'GoPay Demo', basic, smart: '4G' });
+});
+
 // At most 5 wrong PINs per phone number in 5 minutes.
 const misses = new Map();
 const WINDOW_MS = 5 * 60 * 1000;
