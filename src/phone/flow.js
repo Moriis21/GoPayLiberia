@@ -112,6 +112,9 @@ async function build(msisdn) {
     return { key, title, call, state: x ? (x.fail ? 'fail' : 'done') : 'wait', at: x ? new Date(x.at).toISOString() : null, detail: x ? x.detail : null,
       code: x && x.code ? String(x.code) : null, ...(x && x.split ? { split: x.split } : {}) };
   });
+  // Show the steps that happened in the order of their real times; the ones still waiting follow in the usual order.
+  const happened = steps.filter(x => x.at).sort((a, b) => new Date(a.at) - new Date(b.at));
+  steps.splice(0, steps.length, ...happened, ...steps.filter(x => !x.at));
   const failed = steps.some(x => x.state === 'fail');
   const complete = steps.every(x => x.state === 'done');
   return { active: !failed && !complete && (!f.lookup || f.lookup.ok), reference: ref, mode: ml.mode, transferId, failed, complete, steps };
