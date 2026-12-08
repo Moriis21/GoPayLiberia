@@ -4,20 +4,53 @@
 
 **Team Loop Masters** · Mojaloop Liberia Hackathon 2026 · Track 1
 
-## For the judges
+## The problem
 
-- **The problem.** Ministries cannot pay citizens through Liberia's national switch (IIPS, Pay Na-Na) without building an API, and citizens still queue at one bank branch to pay a government fee, with every share worked out by hand.
-- **What GoPay does.** One portal between government and the switch: an agency uploads its usual payroll file and a second officer approves it, and GoPay pays every person (UC-1). A citizen pays a fee from their own wallet by reference or QR, and each payment is split to the cent between the agency, the service partner, the hub and DFSP fees, and the treasury (UC-2).
-- **Who uses it.** Agency makers and checkers (for example the Ministry of Finance), revenue officers (for example the Liberia Revenue Authority), the portal administrator, and citizens paying from any DFSP.
+Source: Track 1 Execution Brief, section 1 (Mojaloop Hackathon in Liberia).
 
-### Proven live on the hackathon hub
+Liberia has a national payment switch, IIPS (Pay Na-Na), connecting banks and mobile wallets. But two of the highest-impact payment flows in the country both involve government, and both still depend on cheques, cash, manual files and reconciliation by hand.
 
-Through Pivotal, 5 to 7 December 2026. Our DFSPs: `team5` (government: pays G2P, collects P2G) and `wallet5` (citizens). `team8`, another team's DFSP, was a second payee.
+### G2P: government cannot connect to the switch on its own
+
+Ministries pay civil servant wages, pensions, social benefits, scholarships and grants every month, prepared by the Treasury in IFMIS. These systems can export a payment list in Excel or CSV, but they cannot call the Mojaloop APIs, look up parties, handle quotes or track each transfer. Building an API integration for every ministry would be slow and expensive. The ministry reports:
+
+- Delayed payments, especially to beneficiaries in remote and rural areas
+- High transaction and handling costs
+- Little transparency, and difficulty reconciling what was paid against what was intended
+- Limited reach to underserved people, and the safety risks of handling cash
+
+### P2G: citizens cannot easily pay government, and revenue is shared by hand
+
+Fees for business registration, licences, permits, certificates and customs are paid in cash or at one specific bank branch, which means travel, queues and the risk of leakage. One fee also belongs to several parties: the collecting agency, a service partner and the national treasury, while the hub and the DFSP charge their own fees. Today that split is worked out manually after the fact: slow, error-prone and hard to audit.
+
+### What is missing
+
+Mojaloop already provides party lookup, quotes, transfers and settlement. What is missing is the application layer that turns these into simple, trusted products for government and citizens.
+
+## Our answer: GoPay Liberia
+
+One portal between government and the switch: an agency uploads its usual payroll file and a second officer approves it, and GoPay pays every person (UC-1). A citizen pays a fee from their own wallet by reference or QR, and each payment is split to the cent between the agency, the service partner, the hub and DFSP fees, and the treasury (UC-2).
+
+| Problem from the brief | How GoPay solves it | Proven |
+| --- | --- | --- |
+| Ministry systems cannot call the switch | Upload the existing payroll file or build the list in the portal; GoPay does lookup, quotes and transfers | Live |
+| Delayed payments, limited reach | Pays any wallet or bank on any connected DFSP (wallet5 and team8 proven); USSD for basic phones with no internet | Live |
+| Little transparency, hard reconciliation | Status, code and reason per record; reconciliation with the switch; caught 1 missing credit (USD 10.00) | Live |
+| Fraud and ghost workers | Maker-checker, nobody approves their own batch; ghost-worker check against the real account holder before payment | Practice and live |
+| Cash, queues, one bank branch | Pay by reference from any wallet, QR code, or USSD pay code; official receipt by SMS and email with a verify QR | Live |
+| Split done by hand after the fact | Automatic split engine with configurable, versioned rules; brief worked examples match to the cent; split records cannot be edited | Live |
+| Hard to audit | Role dashboards, downloadable reports, audit log of every sign-in and action | Live |
+
+Who uses it: Agency makers and checkers (for example the Ministry of Finance), revenue officers (for example the Liberia Revenue Authority), the portal administrator, and citizens paying from any DFSP.
+
+## Proven live on the Mojaloop hub
+
+Through Pivotal, 5 to 8 December 2026. Our DFSPs: `team5` (government: pays G2P, collects P2G) and `wallet5` (citizens). `team8`, another team's DFSP, was a second payee.
 
 | Use case | Committed at the hub | Recorded by GoPay | Payee DFSP |
 | --- | --- | --- | --- |
 | G2P | 26 payments: LRD 326.00 (23) and USD 8.50 (3) | All 26, reconciled with the switch. Plus 1 failed on purpose (unregistered number), 1 batch held for funds | wallet5: LRD 322.00 (21), USD 8.50 (3). team8: LRD 4.00 (2) |
-| P2G | 14 payments: LRD 10,001.00 (5) and USD 338.50 (9) | 13, split to the cent. 1 (USD 10.00) flagged by our reconciliation: the hub never sent its credit | team5 (paid from wallet5) |
+| P2G | 18 payments: LRD 12,501.00 (6) and USD 341.50 (12) | 17: LRD 12,501.00 (6) and USD 331.50 (11), split to the cent. 1 (USD 10.00) flagged by our reconciliation: the hub never sent its credit | team5 (paid from wallet5) |
 
 **One transfer per citizen payment.** In Sapo Wallet, "Find my bill" starts the citizen's own Pivotal transfer and holds it at party confirmation; "Confirm and pay" completes that same transfer. Cancel, or 180 seconds without confirming, declines it and nothing moves. Proven live on 7 December: LRD433 and TM52026 paid on their held transfer, a Cancel test declined its held transfer, and an expiry test declined the held transfer and paid with exactly one fresh transfer.
 
@@ -30,9 +63,11 @@ Through Pivotal, 5 to 7 December 2026. Our DFSPs: `team5` (government: pays G2P,
 | P2G from a wallet outside our app: a mentor's own tool paid LRA-D-2203E2, USD 48.75 | `01M95GMVDDSHD45C23CTK4D556` |
 | P2G paid by scanning the QR on the printed notice, USD 60.00 | `01M980AVF222S6WR8HG7AN2T5A` |
 
+Automated tests: 126 pass, 0 failing ([latest run](docs/Test%20Results.txt)).
+
 Every brief ID, its status and its evidence: **[requirements checklist](docs/requirements-checklist.md)** (54 Done, 3 Partly done, none Not done).
 
-### What makes GoPay different
+## What makes GoPay different
 
 - **One transfer per citizen payment.** The bill lookup holds the citizen's own transfer and "Confirm and pay" completes it. No lookup transfer, no second debit.
 - **Splits you can prove.** Every committed payment is split to the cent by a versioned rule, stored insert-only, and reconciled with the switch. Our reconciliation caught a real gap on the live hub.
@@ -45,7 +80,7 @@ Every brief ID, its status and its evidence: **[requirements checklist](docs/req
 
 Every extra is additive and has its own switch, so the payment path the brief asks for is unchanged.
 
-### Run it in 5 minutes
+## Quick start
 
 The practice version uses the built-in mock hub, so it needs no Mojaloop environment. You only need [Docker Desktop](https://www.docker.com/products/docker-desktop).
 
@@ -71,7 +106,7 @@ Open http://localhost:3000 for the portal and http://localhost:3000/citizen (in 
 
 Every login uses the password in `DEMO_PASSWORD` in your `.env`. It is never written in this repository.
 
-### Demo order D-01 to D-09
+## Demo walkthrough D-01 to D-09
 
 | Step | What to show | Screen to open |
 | --- | --- | --- |
@@ -87,7 +122,7 @@ Every login uses the password in `DEMO_PASSWORD` in your `.env`. It is never wri
 
 Files and values for each step: [demo script in detail](#demo-script-in-detail).
 
-### Links
+## Links
 
 | | |
 | --- | --- |
@@ -98,7 +133,7 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 | API spec of the agency backend the hub calls | [docs/GoPay Pivotal Backend API.yaml](docs/GoPay%20Pivotal%20Backend%20API.yaml) |
 | Pitch deck | [docs/GoPay Liberia Pitch.pdf](docs/GoPay%20Liberia%20Pitch.pdf) |
 | Problem, users, value and adoption plan | [docs/Problem and Adoption Plan.md](docs/Problem%20and%20Adoption%20Plan.md) |
-| Automated tests: 43 of 43 pass | [docs/Test Results.txt](docs/Test%20Results.txt) |
+| Automated tests: 126 pass, 0 failing | [docs/Test Results.txt](docs/Test%20Results.txt) |
 | 5,000-record run (G2P-B3) | [docs/load-test-result.txt](docs/load-test-result.txt) |
 
 ## Team: Loop Masters
@@ -112,19 +147,27 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 
 ## Contents
 
-1. [How it works](#how-it-works)
-2. [Live results in detail](#live-results-in-detail)
-3. [Demo script in detail](#demo-script-in-detail)
-4. [Run it: more options](#run-it-more-options)
-5. [Connecting to the hackathon environment (pivotal mode)](#connecting-to-the-hackathon-environment-pivotal-mode)
-6. [Notifications and support](#notifications-and-support)
-7. [USSD for feature phones](#ussd-for-feature-phones)
-8. [Payroll integrity check (ghost workers)](#payroll-integrity-check-ghost-workers)
-9. [Receipt verification](#receipt-verification)
-10. [Pay codes and Pay now links](#pay-codes-and-pay-now-links)
-11. [Citizen phone simulator](#citizen-phone-simulator)
-12. [Tests, scaling and project layout](#tests)
-13. [Known limits and open items](#known-limits-and-open-items)
+1. [The problem](#the-problem)
+2. [Our answer: GoPay Liberia](#our-answer-gopay-liberia)
+3. [Proven live on the Mojaloop hub](#proven-live-on-the-mojaloop-hub)
+4. [What makes GoPay different](#what-makes-gopay-different)
+5. [Quick start](#quick-start)
+6. [Demo walkthrough D-01 to D-09](#demo-walkthrough-d-01-to-d-09)
+7. [Links](#links)
+8. [Team: Loop Masters](#team-loop-masters)
+9. [How it works](#how-it-works)
+10. [Live results in detail](#live-results-in-detail)
+11. [Demo script in detail](#demo-script-in-detail)
+12. [Run it: more options](#run-it-more-options)
+13. [Connecting to the hackathon environment (pivotal mode)](#connecting-to-the-hackathon-environment-pivotal-mode)
+14. [Notifications and support](#notifications-and-support)
+15. [USSD for feature phones](#ussd-for-feature-phones)
+16. [Payroll integrity check (ghost workers)](#payroll-integrity-check-ghost-workers)
+17. [Receipt verification](#receipt-verification)
+18. [Pay codes and Pay now links](#pay-codes-and-pay-now-links)
+19. [Citizen phone simulator](#citizen-phone-simulator)
+20. [Tests, scaling and project layout](#tests)
+21. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -180,6 +223,10 @@ Settlement summary, window PIVOTAL, payer team5: team8 LRD 2 / 4.00; wallet5 LRD
 | 7 Dec | TM52026 | Driver's licence | LRD 2,500.00 | typed, one-transfer flow | `01M98HPPQ4Z82B3KWZQQPPR2GA` | 375.00 / 100.00 / 10.00 / 20.25 / 1,994.75 |
 | 7 Dec | LRA-D-4865C2 | Business registration | USD 1.00 | Cancel test: Find my bill, then Cancel | `01M98QAG7XDSP7V1DRGM7Q630A` declined (4101) | Not paid, reference UNPAID, no split |
 | 7 Dec | LRA-D-B5CB18 | Business registration | USD 1.00 | Expiry test: held `01M98QAWTZMDG1Z0KDSSG5B4QY` declined after 180 s, then paid | `01M98QH08XNGA8KZYNEACGZEVK` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
+| 7 Dec | LRA-D-106C4C | Business registration | USD 1.00 | not recorded | `01M99AX3SX6PFM5QWJDR62PV6K` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
+| 7 Dec | LRA-D-2569FC | Business registration | USD 1.00 | not recorded | `01M99DT1YYF39DYW507C03KHEP` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
+| 8 Dec | CUS-0824 | Driver's licence | LRD 2,500.00 | not recorded | `01M99FNSVFJJRKP654KNHVRFFY` | 375.00 / 100.00 / 10.00 / 20.25 / 1,994.75 |
+| 8 Dec | LRA-D-21F7A4 | Business registration | USD 1.00 | **USSD** | `01M99M2DEV03NAXZP7D8AWPKY5` | 0.10 / 0.02 / 0 / 0.50 / 0.38 |
 
 - For each payment the hub called our agency backend three times: find_user_quote, calculate_fee (checks the amount and reserves the bill) and credit_amount (records the payment, its split and both receipts).
 - **Mentors' correction (5 December):** the split applies to domestic payments only; customs goes 100% to the treasury. Customs got rule version 2, *Treasury only (100%)*. LRA-C-0001 keeps its version 1 split, because split records never change (RS-07).
@@ -373,7 +420,7 @@ Demo history for the charts on the practice app: `node --env-file=.env scripts/s
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 127 tests: the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone, 9 for the phone simulator, 6 for creating batches in the portal, 5 for dashboards and reports, 8 for the audit log and page dashboards, and 5 for phone sounds, power and navigation. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 127 tests (latest run: 126 pass, 0 failing, the 5,000-record load test skipped and run separately): the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone, 9 for the phone simulator, 6 for creating batches in the portal, 5 for dashboards and reports, 8 for the audit log and page dashboards, and 5 for phone sounds, power and navigation. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 
