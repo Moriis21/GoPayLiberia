@@ -53,7 +53,9 @@ function buildApp() {
   const flag = k => String(process.env[k] ?? 'false').trim().toLowerCase() === 'true';
   app.get('/api/features', auth.requireRole(), (_req, res) => res.json({ manualBatch: flag('MANUAL_BATCH_ENABLED'),
     dashboards: flag('DASHBOARDS_ENABLED'), reports: flag('REPORTS_ENABLED') }));
-  app.use('/api/g2p/portal-batches', require('./g2p/portalBatch').router);   // Create batch in the portal (MANUAL_BATCH_ENABLED)
+  app.use('/api/g2p/portal-batches', require('./g2p/portalBatch').router);
+  app.use('/api/dashboards', require('./dashboards/routes').dashboards);   // role dashboards (DASHBOARDS_ENABLED)
+  app.use('/api/reports', require('./dashboards/routes').reports);         // report downloads (REPORTS_ENABLED)   // Create batch in the portal (MANUAL_BATCH_ENABLED)
   app.use('/api/g2p', require('./g2p/integrityRoutes'));   // payroll integrity check (flags only)
   app.use('/api/g2p', require('./g2p/routes'));
   app.use('/api/p2g', require('./p2g/officialReceipt').portalApi);   // "Print official receipt"
