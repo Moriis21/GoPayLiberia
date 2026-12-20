@@ -258,8 +258,10 @@
     // USSD pop-up: the reply field, quick answers for menu choices and an on-screen keypad (a laptop keyboard still works).
     const show = scr => {
       dialog.hidden = false;
-      const field = scr.input ? h('input', { class: 'pz-ussd-in', type: scr.mask ? 'password' : 'text', inputmode: 'numeric', pattern: '[0-9*#]*',
-        autocomplete: 'off', autofocus: true, 'aria-label': scr.mask ? 'PIN' : 'Reply', maxlength: 24 }) : null;
+      // A reference can have letters (LRA-D-...): the phone's keyboard then shows letters, not only digits.
+      const letters = !scr.mask && S.session && S.session.step === 'ref';
+      const field = scr.input ? h('input', { class: 'pz-ussd-in', type: scr.mask ? 'password' : 'text', inputmode: letters ? 'text' : 'numeric',
+        ...(letters ? { autocapitalize: 'characters' } : { pattern: '[0-9*#]*' }), autocomplete: 'off', autofocus: true, 'aria-label': scr.mask ? 'PIN' : 'Reply', maxlength: 24 }) : null;
       const send = () => reply(field.value, show);
       const close = () => { dialog.hidden = true; hangupIfOpen(); };
       const ok = () => { dialog.hidden = true; S.session = null; clearTimeout(S.timer); };

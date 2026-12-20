@@ -188,6 +188,9 @@
       o.value = acct.msisdn; o.textContent = acct.name ? `${acct.msisdn} (${acct.name})` : acct.msisdn;
       $('sim').appendChild(o);
     }
+    // A link with ?msisdn= (Demo devices) chooses that SIM, when it is one of the demo wallets.
+    const want = new URLSearchParams(location.search).get('msisdn');
+    if (want && [...$('sim').options].some(o => o.value === want)) $('sim').value = want;
     document.querySelectorAll('.u-code').forEach(e => { e.textContent = cfg.shortCode; });
     if (net) {
       softL.textContent = 'Call';

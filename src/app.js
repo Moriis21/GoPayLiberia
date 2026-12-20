@@ -63,7 +63,8 @@ function buildApp() {
   const flag = k => String(process.env[k] ?? 'false').trim().toLowerCase() === 'true';
   app.get('/api/features', auth.requireRole(), (_req, res) => res.json({ manualBatch: flag('MANUAL_BATCH_ENABLED'),
     dashboards: flag('DASHBOARDS_ENABLED'), reports: flag('REPORTS_ENABLED'),
-    ...(flag('PAGE_DASHBOARDS_ENABLED') ? { pageDashboards: true } : {}), ...(flag('AUDIT_LOG_UI_ENABLED') ? { auditLog: true } : {}) }));
+    ...(flag('PAGE_DASHBOARDS_ENABLED') ? { pageDashboards: true } : {}), ...(flag('AUDIT_LOG_UI_ENABLED') ? { auditLog: true } : {}),
+    ...(flag('DEMO_DEVICES_ENABLED') ? { demoDevices: true } : {}) }));
   app.use('/api/audit-log', require('./activity/routes').api);              // "Audit log" page (AUDIT_LOG_UI_ENABLED)
   app.use('/api/page-dashboards', require('./dashboards/pages').router);    // dashboard strip on each main page (PAGE_DASHBOARDS_ENABLED)
   app.use('/api/g2p/portal-batches', require('./g2p/portalBatch').router);
@@ -93,6 +94,12 @@ function buildApp() {
   app.use('/api/phone', require('./phone/flow').api);    // "How it works" (HOW_IT_WORKS_ENABLED)
   app.use('/api/phone', require('./phone/routes').api);   // citizen phone simulator (PHONE_SIMULATOR_ENABLED)
   app.get(['/phone.html', '/phone'], (_req, res, next) => (require('./phone/routes').enabled() ? next() : res.status(404).send('Not found')));   // USSD feature-phone page settings and demo PIN (USSD_ENABLED)
+  // Real phones (DEVICE_MODE_ENABLED, PWA_ENABLED, DEMO_DEVICES_ENABLED; all off by default): device mode and install
+  // tags on the phone pages, the install files, and the administrator's Demo devices links.
+  const devices = require('./devices/routes');
+  app.use('/api/device', devices.api);
+  app.use(devices.pwaFiles);
+  app.use(devices.pages);
 
   // CR-02: trace a business record to its Mojaloop transfer and back.
   app.get('/api/trace', auth.requireRole(), wrap(async (req, res) => {

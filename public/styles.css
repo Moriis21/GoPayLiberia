@@ -697,3 +697,18 @@ tr.bc-bad input, tr.bc-bad select { border-color: #f1b8b3; background: #fff8f7; 
 .alog-tl-n { width: 28px; height: 28px; border-radius: 50%; background: #1d7a46; color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; margin-left: -15px; }
 .alog-tl li.bad .alog-tl-n { background: #b42318; }
 .alog-tl-top { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+
+/* Demo devices (DEMO_DEVICES_ENABLED) */
+.dd-form { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; padding: 16px; margin-bottom: 16px; }
+.dd-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; min-width: 220px; }
+.dd-form p { flex-basis: 100%; margin: 0; }
+.dd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.dd-card { padding: 16px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.dd-card h2 { margin: 0; font-size: 17px; }
+.dd-card p { margin: 0; }
+.dd-card img { width: 220px; height: 220px; image-rendering: pixelated; margin: 8px 0; }
+.dd-url { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; word-break: break-all; color: #5E6B78; }
+.dd-btns { display: flex; gap: 8px; margin-top: 6px; }
+.dd-help { padding: 16px 20px; }
+.dd-help h2 { margin: 0 0 8px; font-size: 16px; }
+.dd-help ol { margin: 0; padding-left: 20px; line-height: 1.7; }
