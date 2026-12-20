@@ -167,8 +167,9 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 18. [Pay codes and Pay now links](#pay-codes-and-pay-now-links)
 19. [Citizen phone simulator](#citizen-phone-simulator)
 20. [Real phones](#real-phones)
-21. [Tests, scaling and project layout](#tests)
-22. [Known limits and open items](#known-limits-and-open-items)
+21. [Use it on a real phone](#use-it-on-a-real-phone)
+22. [Tests, scaling and project layout](#tests)
+23. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -430,6 +431,62 @@ The demo can run on real phones that judges hold. Every part is off by default a
 6. Pay it on the phone: Pay now in the SMS, the pay code in Sapo Wallet, the QR, or `*227#` on the basic or USSD phone. The receipt opens on the phone, and the bill shows Paid with its split in the portal.
 7. For SMS on the judge's own SIM: set up the SMS gateway phone and add the judge's number to `PHYSICAL_DEVICE_MAP` (see docs/Configuration.md).
 
+## Use it on a real phone
+
+Branch `mobile-ready`. The phone simulators open on real phones (Android and iPhone) and feel like real apps. **Everything is simulated**: the mock switch, practice wallets, simulated SMS and email. No real money, no hackathon hub, no SMS or USSD operator. The setting is `MOBILE_DEVICE_MODE` (on unless set to `false`; with `false` GoPay behaves exactly as before). All settings: [docs/Configuration.md](docs/Configuration.md).
+
+**What a phone gets**
+
+- **Full screen like an app.** No drawn frame on a phone (it stays on a laptop), safe areas for the notch, no sideways scroll, no zoom when typing, buttons of at least 44 px, no tap delay. Portrait and landscape. [Smartphone](docs/evidence/Mobile%20Smartphone%20Home.png), [basic phone](docs/evidence/Mobile%20Basic%20Phone.png).
+- **Real phone moves.** The phone's Back button or back gesture goes back inside the app. Swipe up from the bottom edge (or the Home bar) goes home. On the basic phone the keypad fills the bottom half, keys act the moment a finger lands, holding a key repeats or deletes all, holding 0 types +, and each key gives a short vibration and a keypad tone.
+- **Live.** A bill issued on the laptop reaches the phone in well under 2 seconds (about 0.2 s on Wi-Fi) with the message sound and a vibration. When the citizen pays, the portal list and How it works update by themselves. If the connection drops the phone shows "Reconnecting", then "Back online", and catches up on everything it missed. Several phones can be used at once.
+- **Pay every way.** Sapo Wallet (Pay now, pay code, receipts), the QR code by camera with "Type the reference instead" as a fallback, and USSD `*227#` on the basic phone or the USSD phone. The receipt opens on the phone. [Pay](docs/evidence/Mobile%20Sapo%20Wallet%20Pay.png), [receipt](docs/evidence/Mobile%20Receipt.png).
+- **Install.** Add to the home screen: icons in every size, an iPhone icon, a splash colour, full screen with no browser bar, and an "Install the app" hint on the first visit. The app shell is cached, so it opens fast on slow 3G. Payments, bills and receipts are never cached.
+- **Three demo numbers.** 89898989 (Comfort Kollie), 181818118 (James Sumo) and 28282828 (Hawa Kamara) are added as practice wallets (USD 1,000 and LRD 100,000 each). Each phone picks its number once and remembers it.
+- **Demo devices** (admin). A large QR code for the smartphone and the basic phone for each demo number, and one for the USSD phone. A green dot shows which phones are open right now, and **Send test message** proves a phone receives live. [Screenshot](docs/evidence/Demo%20Devices%20QR.png).
+
+**Open it on a phone over Wi-Fi (simplest, no install or camera)**
+
+1. Phone and laptop on the **same Wi-Fi**.
+2. Start the practice app (port 3001). In a PowerShell window in the app folder:
+   `$env:PORT="3001"; node --env-file=.env --env-file=.env.practice src/server.js`
+3. Find the laptop's address: run `ipconfig` and read **IPv4 Address** under "Wireless LAN adapter Wi-Fi" (for example `192.168.0.6`).
+4. Allow port 3001 through the Windows firewall, once, in PowerShell **as administrator**:
+   `New-NetFirewallRule -DisplayName "GoPay practice 3001" -Direction Inbound -Protocol TCP -LocalPort 3001 -Action Allow -Profile Private,Public`
+   (Remove it later with `Remove-NetFirewallRule -DisplayName "GoPay practice 3001"`.)
+5. On the phone, open `http://<laptop address>:3001/phone.html` (for example `http://192.168.0.6:3001/phone.html`).
+6. Better: in `.env.practice` set `PUBLIC_BASE_URL=http://<laptop address>:3001`, restart, then sign in as admin on the laptop, open **Demo devices** and scan a code with the phone camera.
+
+Plain `http://` on Wi-Fi opens every page, and live updates and payments work. Phones only allow **install, the camera and vibration on HTTPS**, so use the next way for the full experience.
+
+**Open it with an HTTPS address (install, camera, vibration)**
+
+A tunnel gives the practice app a public `https://` address. Two free choices:
+
+- **Cloudflare quick tunnel** (no account): install once with `winget install --id Cloudflare.cloudflared`, then run `cloudflared tunnel --url http://localhost:3001`. It prints an address like `https://something.trycloudflare.com`. A new address each time you start it.
+- **ngrok**: `ngrok http 3001`. Note: a free ngrok account has one fixed domain. If that domain is already the `PUBLIC_BASE_URL` of the live app, do not use it for practice; use cloudflared instead.
+
+Then put the HTTPS address in `PUBLIC_BASE_URL` in `.env.practice`, restart the practice app, and show **Demo devices**.
+
+**Run the demo with real phones**
+
+1. Start the practice app and the HTTPS tunnel (above). Sign in as admin on the laptop and open **Demo devices**.
+2. Each judge scans one code with the phone camera: a smartphone or basic phone for a demo number, or the USSD phone. The dot turns green.
+3. On the phone: tap once to turn on sound and vibration. To keep it: Install (Android Chrome) or Share, Add to Home Screen (iPhone Safari).
+4. Optional check: press **Send test message** under that phone. It arrives within a second.
+5. On the laptop, sign in as the revenue officer, issue a bill to that demo number (Demo citizen list). The SMS and email reach the phone within 2 seconds with a sound and a vibration.
+6. Pay on the phone: **smartphone**: Messages, Pay now, Confirm and pay (or Sapo Wallet, Pay bill, Scan QR or type the reference). **Basic phone**: dial `*227*<pay code>#`, 1 to confirm, then the demo PIN (`USSD_DEMO_PIN` in your own `.env.practice`; without it any 4 digits). **USSD phone**: same code.
+7. The receipt opens on the phone. The laptop shows the bill as Paid with its split, and How it works fills in, without a reload.
+
+**Free hosting (optional, mock mode only, not done)**
+
+To let judges open it without the laptop, it can run on a free host. Nothing has been deployed; ask first.
+
+- **Render**: New, PostgreSQL (free plan), copy its Internal Database URL. New, Web Service from the GitHub repository, branch `mobile-ready`, build `npm ci`, start `node src/server.js`. Environment: `DATABASE_URL` (that URL), `MOJALOOP_MODE=mock`, `JWT_SECRET` and `DEMO_PASSWORD` (your own random values), `PUBLIC_BASE_URL` (the `https://...onrender.com` address), `USSD_ENABLED=true`, `PAY_CODES_ENABLED=true`. After the first start, open the Shell and run `node scripts/seed.js --demo` once. Free services sleep after 15 minutes idle and take about a minute to wake.
+- **Railway**: New project, Deploy from GitHub (branch `mobile-ready`), add the PostgreSQL plugin, set the same variables (`DATABASE_URL` from the plugin), Generate Domain for the HTTPS address, then run `node scripts/seed.js --demo` once. Railway gives a small free credit, then charges.
+
+Never set `MOJALOOP_MODE=pivotal`, a real SMS provider or real secrets on a free host.
+
 ## Create batch, dashboards and reports (extras)
 
 Portal extras, each behind its own setting and off unless set to `true`. With all of them off the portal is exactly as before.
@@ -448,7 +505,7 @@ Demo history for the charts on the practice app: `node --env-file=.env scripts/s
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 141 tests (latest run: 140 pass, 0 failing, the 5,000-record load test skipped and run separately): the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone, 9 for the phone simulator, 6 for creating batches in the portal, 5 for dashboards and reports, 8 for the audit log and page dashboards, 5 for phone sounds, power and navigation, and 14 for real phones (allow lists, hourly limit, gateway down or slow, delivery status, inbound BILL, email allow list and receipt PDF, device mode and install files, the USSD callback, and settings off = as before). Browser tests: `npm run test:browser` drives every phone simulator in Chromium with Playwright (27 tests: lock screen, apps, wallet tabs, QR, receipts, keypad, text modes, USSD menus, wrong code, wrong PIN, timeout, cancel, already paid, amount mismatch, device mode and install). Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 149 tests (latest run: 148 pass, 0 failing, the 5,000-record load test skipped and run separately): the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone, 9 for the phone simulator, 6 for creating batches in the portal, 5 for dashboards and reports, 8 for the audit log and page dashboards, 5 for phone sounds, power and navigation, and 14 for real phones (allow lists, hourly limit, gateway down or slow, delivery status, inbound BILL, email allow list and receipt PDF, device mode and install files, the USSD callback, and settings off = as before), and 8 for mobile device mode (the switch, demo wallets, live updates to the right phone only, the portal stream, connected phones, test message, install files, settings off = as before). Browser tests: `npm run test:browser` drives every phone simulator in Chromium with Playwright (35 tests: lock screen, apps, wallet tabs, QR, receipts, keypad, text modes, USSD menus, wrong code, wrong PIN, timeout, cancel, already paid, amount mismatch, device mode and install, and 8 in iPhone 14 and Pixel 7 sizes with touch: full screen, a bill in under 2 seconds, paying by Sapo Wallet, QR and USSD, the receipt, the portal following live, a dropped connection, Back and swipe up, Demo devices). Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 

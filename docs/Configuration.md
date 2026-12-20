@@ -1,6 +1,6 @@
 # Configuration: real phones
 
-Settings for running the demo on real phones (branch `real-phones`). Every one of them is **off by default**: with none of them set, GoPay behaves exactly as before. They go in `.env` (practice) or `.env.live` (live). Both files are ignored by git. Never put passwords, keys, tokens, PINs or real phone numbers anywhere else.
+Settings for running the demo on real phones (branches `real-phones` and `mobile-ready`). Every one of them in sections 1 to 4 is **off by default**: with none of them set, GoPay behaves exactly as before. They go in `.env` (practice) or `.env.live` (live). Both files are ignored by git. Never put passwords, keys, tokens, PINs or real phone numbers anywhere else.
 
 The other settings (database, hub, feature switches such as `USSD_ENABLED` and `PHONE_SIMULATOR_ENABLED`) are described in the README.
 
@@ -121,6 +121,26 @@ To stop it at any time, delete the app password on the same Google page.
 | `USSD_SERVICE_CODE` | `*384*227#` | Only shown on the test page. |
 
 Dialling a code on a physical phone needs an operator or aggregator: see [Real USSD Setup](Real%20USSD%20Setup.md).
+
+## 5. Mobile device mode (branch `mobile-ready`)
+
+The phone simulators on real phones, live, with **simulated transactions only** (mock switch, practice wallets, simulated SMS and email). Steps for opening it on a phone: README, "Use it on a real phone".
+
+| Setting | Default | What it does |
+|---|---|---|
+| `MOBILE_DEVICE_MODE` | on | Set to `false` and GoPay behaves exactly as before. When on: (1) `PHONE_SIMULATOR_ENABLED`, `DEVICE_MODE_ENABLED`, `PWA_ENABLED` and `DEMO_DEVICES_ENABLED` are on unless your `.env` sets them; (2) live updates (below); (3) the three demo phone numbers become practice wallets in mock mode; (4) phone moves: Back stays in the app, swipe up goes home, keys act on touch down, hold 0 for +; (5) the Demo devices page shows a large code per demo number with green dots and Send test message; (6) the phone inbox allows 120 checks a minute per number instead of 40. |
+| `PUBLIC_BASE_URL` | (none) | The address phones use: `http://<laptop Wi-Fi address>:3001` on Wi-Fi, or the `https://` tunnel address. The Demo devices codes are built from it. |
+
+**Live updates.** Phones and portal pages hold an open connection (server-sent events) to `/api/live`. It only says "something changed"; the page then fetches the data through the usual endpoints, so who may see what is unchanged:
+
+- `/api/live/phone?msisdn=<demo number>&kind=smart|basic|ussd`: demo numbers only. A new SMS for that number, or a new email, arrives in about 0.2 s on Wi-Fi (under 2 s required). Payment steps update How it works.
+- `/api/live/portal`: signed-in users only. A new bill or a payment refreshes the open page (references, reference detail, dashboards, notifications, batches, approvals, issues, settlement, hub). A page where you are typing is never refreshed.
+- `/api/live/devices` and `/api/live/test-message`: administrators only (Demo devices).
+- If the connection drops, the page shows "Reconnecting", tries again with growing pauses (up to 15 s), shows "Back online" and catches up. While it is down, it checks every 3 seconds.
+
+**Demo phone numbers** (made up, not real people): 89898989 (Comfort Kollie), 181818118 (James Sumo), 28282828 (Hawa Kamara). Each gets a practice wallet with USD 1,000 and LRD 100,000, added once when the app starts in mock mode, never on the live hub.
+
+**`.env.practice`.** The practice app reads `.env` first, then `.env.practice` (git ignores both): `node --env-file=.env --env-file=.env.practice src/server.js`. Keep feature switches for practice in `.env.practice`, so the automated tests (which read only `.env`) see the default settings.
 
 ## Making a random token
 
