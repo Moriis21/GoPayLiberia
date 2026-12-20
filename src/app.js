@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
@@ -147,7 +148,55 @@ function buildApp() {
 
   // The time zone every page shows dates in (APP_TIMEZONE, default Africa/Monrovia).
   app.get('/app-tz.js', (_req, res) => res.type('js').set('Cache-Control', 'no-cache').send(`window.APP_TZ=${JSON.stringify(require('./util/time').tz())};`));
-  app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
+  // LANDING_PAGE_ENABLED (on unless false): "/" is the public landing page and the portal moves to "/portal". Old portal
+  // links ("/#/batches") still work: the landing page sends any "#/..." address on to "/portal" with the same hash.
+  // Off: none of these routes exist and "/" is the portal, as before.
+  const PUBLIC = path.join(__dirname, '..', 'public');
+  const landingOn = () => (process.env.LANDING_PAGE_ENABLED ?? 'true') !== 'false';
+  // The landing page's own text files go out compressed (brotli or gzip, made once per file version and kept in memory):
+  // it loads quickly on a slow phone network. Only these files: the rest of the app, live streams included, is untouched.
+  const zlib = require('zlib');
+  const packed = new Map();
+  // landing.html goes out with landing.css written into it: one trip over the network fewer before the first screen.
+  const STYLE_LINK = '<link rel="stylesheet" href="/landing.css">';
+  const sendPacked = (req, res, file) => {
+    const full = path.join(PUBLIC, file);
+    const css = file === 'landing.html' ? path.join(PUBLIC, 'landing.css') : null;
+    const at = fs.statSync(full).mtimeMs + (css ? fs.statSync(css).mtimeMs : 0);
+    let p = packed.get(file);
+    if (!p || p.at !== at) {
+      let raw = fs.readFileSync(full);
+      if (css) raw = Buffer.from(raw.toString('utf8').replace(STYLE_LINK, () => `<style>${fs.readFileSync(css, 'utf8')}</style>`));
+      p = { at, raw, br: zlib.brotliCompressSync(raw), gz: zlib.gzipSync(raw, { level: 9 }) };
+      packed.set(file, p);
+    }
+    const accepts = String(req.headers['accept-encoding'] || '');
+    res.type(path.extname(file)).set({ 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' });
+    if (/\bbr\b/.test(accepts)) return res.set('Content-Encoding', 'br').send(p.br);
+    if (/\bgzip\b/.test(accepts)) return res.set('Content-Encoding', 'gzip').send(p.gz);
+    return res.send(p.raw);
+  };
+  const page = file => (req, res, next) => (landingOn() ? sendPacked(req, res, file) : next());
+  app.get('/', page('landing.html'));
+  app.get('/landing.css', page('landing.css'));
+  app.get('/landing.js', page('landing.js'));
+  app.get('/portal', (req, res, next) => (landingOn() ? res.set('Cache-Control', 'no-cache').sendFile(path.join(PUBLIC, 'index.html')) : next()));
+  app.get(['/landing', '/landing.html'], (req, res, next) => (landingOn() ? res.redirect(301, '/') : next(new HttpError(404, 'Not found'))));
+  app.get('/manifest.webmanifest', (req, res, next) => {
+    if (!landingOn()) return next();
+    const m = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'manifest.webmanifest'), 'utf8'));
+    res.type('application/manifest+json').set('Cache-Control', 'no-cache').send(JSON.stringify({ ...m, start_url: '/portal' }));
+  });
+  // The landing page's QR codes ("Try it on your phone"), drawn here so the page loads no QR library. They point to this
+  // app's public address (PUBLIC_BASE_URL, else the address the page was opened on).
+  app.get('/landing/qr.svg', async (req, res, next) => {
+    if (!landingOn()) return next(new HttpError(404, 'Not found'));
+    const to = { phone: '/phone.html', ussd: '/ussd.html', demo: '/portal#/demo-devices' }[req.query.to] || '/phone.html';
+    const base = String(process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
+    const svg = await require('qrcode').toString(base + to, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#001346', light: '#ffffff' } });
+    res.type('image/svg+xml').set('Cache-Control', 'no-cache').set('X-QR-Target', base + to).send(svg);
+  });
+  app.use(express.static(PUBLIC, { extensions: ['html'] }));
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
   // eslint-disable-next-line no-unused-vars

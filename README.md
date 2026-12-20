@@ -63,7 +63,7 @@ Through Pivotal, 5 to 8 December 2026. Our DFSPs: `team5` (government: pays G2P,
 | P2G from a wallet outside our app: a mentor's own tool paid LRA-D-2203E2, USD 48.75 | `01M95GMVDDSHD45C23CTK4D556` |
 | P2G paid by scanning the QR on the printed notice, USD 60.00 | `01M980AVF222S6WR8HG7AN2T5A` |
 
-Automated tests: 126 pass, 0 failing ([latest run](docs/Test%20Results.txt)).
+Automated tests: 196 (153 API tests and 43 browser tests), 0 failing; the 5,000-record load test runs separately ([latest run](docs/Test%20Results.txt)).
 
 Every brief ID, its status and its evidence: **[requirements checklist](docs/requirements-checklist.md)** (54 Done, 3 Partly done, none Not done).
 
@@ -95,7 +95,7 @@ docker compose up --build -d
 docker compose run --rm app node scripts/seed.js --demo
 ```
 
-Open http://localhost:3000 for the portal and http://localhost:3000/citizen (in a phone-sized window) for Sapo Wallet, the citizen app.
+Open http://localhost:3000 for the landing page, http://localhost:3000/portal for the portal (with `LANDING_PAGE_ENABLED=false` the portal stays at http://localhost:3000) and http://localhost:3000/citizen (in a phone-sized window) for Sapo Wallet, the citizen app.
 
 | Login | Role |
 | --- | --- |
@@ -133,7 +133,7 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 | API spec of the agency backend the hub calls | [docs/GoPay Pivotal Backend API.yaml](docs/GoPay%20Pivotal%20Backend%20API.yaml) |
 | Pitch deck | [docs/GoPay Liberia Pitch.pdf](docs/GoPay%20Liberia%20Pitch.pdf) |
 | Problem, users, value and adoption plan | [docs/Problem and Adoption Plan.md](docs/Problem%20and%20Adoption%20Plan.md) |
-| Automated tests: 126 pass, 0 failing | [docs/Test Results.txt](docs/Test%20Results.txt) |
+| Automated tests: 196, 0 failing | [docs/Test Results.txt](docs/Test%20Results.txt) |
 | 5,000-record run (G2P-B3) | [docs/load-test-result.txt](docs/load-test-result.txt) |
 
 ## Team: Loop Masters
@@ -168,8 +168,9 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 19. [Citizen phone simulator](#citizen-phone-simulator)
 20. [Real phones](#real-phones)
 21. [Use it on a real phone](#use-it-on-a-real-phone)
-22. [Tests, scaling and project layout](#tests)
-23. [Known limits and open items](#known-limits-and-open-items)
+22. [Landing page](#landing-page)
+23. [Tests, scaling and project layout](#tests)
+24. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -487,6 +488,16 @@ To let judges open it without the laptop, it can run on a free host. Nothing has
 
 Never set `MOJALOOP_MODE=pivotal`, a real SMS provider or real secrets on a free host.
 
+## Landing page
+
+Branch `mobile-ready`. A public front page for GoPay at `/`, with the portal moved to `/portal`. The setting is `LANDING_PAGE_ENABLED` (on unless set to `false`; with `false`, `/` is the portal exactly as before). Old links such as `/#/batches` open `/portal#/batches`.
+
+- **One page, no frameworks:** `public/landing.html`, `landing.css` and `landing.js`, with the portal's fonts and icons. The page goes out compressed (brotli or gzip) with its styles written in, so the first screen needs one trip; screenshots are WebP and load as you scroll.
+- **Sections:** hero with a real Sapo Wallet screenshot, live hub results (26 G2P and 17 P2G payments), about, six features, How it works (for government and for citizens, with real screenshots), security, FAQ, and "See it on your own phone" with a QR code.
+- **On your phone:** **Try it on your phone** shows a QR code to the phone simulator; **Add to Home screen** installs it (on iPhone it shows the Share steps). The QR codes use `PUBLIC_BASE_URL`, so open the page through the HTTPS tunnel address (see [Use it on a real phone](#use-it-on-a-real-phone)).
+- **Quality:** Lighthouse mobile 99 to 100 for Performance and 100 for Accessibility, Best Practices and SEO ([report](docs/evidence/Landing%20Lighthouse%20Mobile.html)); checked at 360, 390, 768, 1024 and 1440 px; respects reduced motion. Screenshots: [desktop](docs/evidence/Landing%20Desktop.png), [mobile](docs/evidence/Landing%20Mobile.png).
+- **Images:** `node scripts/make-landing-images.js <folder of PNG captures>` turns captures of the app (demo data only) into the WebP files in `public/landing`.
+
 ## Create batch, dashboards and reports (extras)
 
 Portal extras, each behind its own setting and off unless set to `true`. With all of them off the portal is exactly as before.
@@ -505,7 +516,7 @@ Demo history for the charts on the practice app: `node --env-file=.env scripts/s
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 149 tests (latest run: 148 pass, 0 failing, the 5,000-record load test skipped and run separately): the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone, 9 for the phone simulator, 6 for creating batches in the portal, 5 for dashboards and reports, 8 for the audit log and page dashboards, 5 for phone sounds, power and navigation, and 14 for real phones (allow lists, hourly limit, gateway down or slow, delivery status, inbound BILL, email allow list and receipt PDF, device mode and install files, the USSD callback, and settings off = as before), and 8 for mobile device mode (the switch, demo wallets, live updates to the right phone only, the portal stream, connected phones, test message, install files, settings off = as before). Browser tests: `npm run test:browser` drives every phone simulator in Chromium with Playwright (36 tests: lock screen, apps, wallet tabs, QR, receipts, keypad, text modes, USSD menus, wrong code, wrong PIN, timeout, cancel, already paid, amount mismatch, device mode and install, and 9 in iPhone 14 and Pixel 7 sizes with touch: full screen, a bill in under 2 seconds, paying by Sapo Wallet, QR and USSD, the receipt, the portal following live, a dropped connection, a tunnel that holds the stream back, Back and swipe up, Demo devices). Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 153 tests (latest run: 152 pass, 0 failing, the 5,000-record load test skipped and run separately): the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone, 9 for the phone simulator, 6 for creating batches in the portal, 5 for dashboards and reports, 8 for the audit log and page dashboards, 5 for phone sounds, power and navigation, and 14 for real phones (allow lists, hourly limit, gateway down or slow, delivery status, inbound BILL, email allow list and receipt PDF, device mode and install files, the USSD callback, and settings off = as before), and 8 for mobile device mode (the switch, demo wallets, live updates to the right phone only, the portal stream, connected phones, test message, install files, settings off = as before), and 4 for the landing page (routes, old portal links, compressed files, QR codes, setting off = as before). Browser tests: `npm run test:browser` drives every phone simulator in Chromium with Playwright (43 tests: lock screen, apps, wallet tabs, QR, receipts, keypad, text modes, USSD menus, wrong code, wrong PIN, timeout, cancel, already paid, amount mismatch, device mode and install, and 9 in iPhone 14 and Pixel 7 sizes with touch: full screen, a bill in under 2 seconds, paying by Sapo Wallet, QR and USSD, the receipt, the portal following live, a dropped connection, a tunnel that holds the stream back, Back and swipe up, Demo devices; and 7 for the landing page at 360, iPhone 14, 768 and 1440 px: no errors or sideways scroll, menu links scroll to their sections, the phone menu, the stats, the How it works tabs, the QR window, old portal links and the setting off). Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 

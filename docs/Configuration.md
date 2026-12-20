@@ -143,6 +143,13 @@ The phone simulators on real phones, live, with **simulated transactions only** 
 
 **`.env.practice`.** The practice app reads `.env` first, then `.env.practice` (git ignores both): `node --env-file=.env --env-file=.env.practice src/server.js`. Keep feature switches for practice in `.env.practice`, so the automated tests (which read only `.env`) see the default settings.
 
+## 6. Landing page (branch `mobile-ready`)
+
+| Setting | Default | What it does |
+|---|---|---|
+| `LANDING_PAGE_ENABLED` | on | Set to `false` and GoPay behaves exactly as before: `/` is the portal. When on: `/` is the landing page, the portal is at `/portal`, an old link such as `/#/batches` opens `/portal#/batches`, the install file starts at `/portal`, and `/landing/qr.svg?to=phone|ussd|demo` draws the QR codes. |
+| `PUBLIC_BASE_URL` | (none) | The address inside the landing page's QR codes. Without it, the address the page was opened with. |
+
 ## Making a random token
 
 ```

@@ -23,6 +23,8 @@ function env(extra = {}) {
     if (!(k in extra)) delete e[k];
   // MOBILE_DEVICE_MODE is on unless false: the older tests check the earlier behaviour, test/browser/mobile.browser.js turns it on.
   e.MOBILE_DEVICE_MODE = extra.MOBILE_DEVICE_MODE || 'false';
+  // LANDING_PAGE_ENABLED is on unless false: the older tests open the portal at "/", test/browser/landing.browser.js turns it on.
+  e.LANDING_PAGE_ENABLED = extra.LANDING_PAGE_ENABLED || 'false';
   return e;
 }
 

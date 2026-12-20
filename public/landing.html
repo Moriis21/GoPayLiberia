@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+  // Old portal links ("/#/batches") open the portal at /portal with the same address after the #.
+  if (/^#\//.test(location.hash)) location.replace('/portal' + location.hash);
+  document.documentElement.className = 'js';
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GoPay Liberia: government payments on Mojaloop</title>
+<meta name="description" content="GoPay Liberia connects ministries and citizens to the national payment switch: bulk payroll, fee collection by any wallet or basic phone, and automatic revenue split, every cent traceable.">
+<meta name="theme-color" content="#D9E6FF">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/touchicon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GoPay Liberia: Pay Every Citizen. Collect Every Fee.">
+<meta property="og:description" content="Bulk payroll, fee collection by any wallet or basic phone, and automatic revenue split on the Mojaloop payment switch. Every cent traceable.">
+<meta property="og:image" content="/landing/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/fonts/Jakarta%20ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/landing.css">
+<script src="/landing.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero-wrap" id="top">
+  <div class="hero">
+    <nav class="nav" aria-label="Main">
+      <a class="nav-logo" href="#top" aria-label="GoPay Liberia, back to top"><img src="/landing/logo.webp" alt="GoPay Liberia" width="320" height="122"></a>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="#about">About</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#security">Security</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li class="nav-portal-m"><a class="btn-dark" href="/portal">Open the portal <i data-icon="chevronRight"></i></a></li>
+      </ul>
+      <a class="btn-dark nav-portal" href="/portal">Open the portal <i data-icon="chevronRight"></i></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links"><i data-icon="menu"></i><span class="sr">Menu</span></button>
+    </nav>
+
+    <div class="hero-grid">
+      <div class="hero-text">
+        <p class="eyebrow rv">Government payments on Mojaloop</p>
+        <h1 class="rv">Pay Every Citizen. <span class="blue">Collect Every Fee.</span></h1>
+        <p class="lead rv">GoPay Liberia connects ministries and citizens to the national payment switch: bulk payroll, fee collection by any wallet or basic phone, and automatic revenue split, every cent traceable.</p>
+        <div class="badges rv">
+          <button class="badge" type="button" data-open="try"><i data-icon="scanQr"></i><span><small>No download needed</small>Try it on your phone</span></button>
+          <button class="badge" type="button" id="install"><i data-icon="download"></i><span><small>Install the web app</small>Add to Home screen</span></button>
+        </div>
+      </div>
+
+      <div class="hero-art">
+        <div class="phone phone-tilt float">
+          <div class="phone-screen">
+            <div class="status" aria-hidden="true"><span>9:41</span><span class="st-icons"><i class="sig"></i><i class="bat"></i></span></div>
+            <img src="/landing/hero-wallet.webp" alt="Sapo Wallet on a phone: Check and confirm a USD 45.00 business registration fee to the Liberia Revenue Authority" width="560" height="953">
+          </div>
+        </div>
+        <div class="fcard fcard-1 float-slow">
+          <span class="fc-ic ok"><i data-icon="circleCheck"></i></span>
+          <div><p class="fc-label">How it works</p><p class="fc-title">Transfer committed</p><p class="fc-text">Discovery, agreement and transfer in seconds.</p></div>
+        </div>
+        <div class="fcard fcard-2 float-slow2">
+          <span class="fc-ic warn"><i data-icon="alert"></i></span>
+          <div><p class="fc-label">Payroll check</p><p class="fc-title">Ghost worker caught</p><p class="fc-text">Name does not match the account holder. Held before payment.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats rv" role="list" aria-label="Results">
+    <div class="stat" role="listitem"><b data-count="26">26</b><span>G2P payments live</span></div>
+    <div class="stat" role="listitem"><b data-count="17">17</b><span>P2G payments live</span></div>
+    <div class="stat" role="listitem"><b data-count="3" data-pad="2">03</b><span>Ways to pay <em>wallet, QR, USSD</em></span></div>
+    <div class="stat" role="listitem"><b data-count="196" id="tests-count">196</b><span>Automated tests</span></div>
+  </div>
+  <p class="stats-note">Proven on the Mojaloop Liberia hackathon hub, December 2026.</p>
+</header>
+
+<main id="main">
+
+<section class="about" id="about" aria-labelledby="about-h">
+  <div class="about-art rv">
+    <div class="phone phone-about">
+      <div class="phone-screen"><img src="/landing/about-dashboard.webp" alt="The GoPay portal on a phone: the P2G collections dashboard of the Liberia Revenue Authority, LRD 32,500.00 collected in 13 payments" width="560" height="953" loading="lazy"></div>
+    </div>
+  </div>
+  <div class="about-text">
+    <p class="eyebrow rv">About GoPay</p>
+    <h2 id="about-h" class="rv">Simplify Government <span class="blue">Payments</span><br>And Revenue Collection</h2>
+    <p class="rv">Ministries upload the payroll they already have or build it in the portal. A second officer approves, every name is checked, and every person is paid at any bank or wallet.</p>
+    <ul class="tags rv" aria-label="What GoPay does">
+      <li>Payroll payments</li><li>Fee collection</li><li>Revenue split</li><li>Audit log</li>
+    </ul>
+  </div>
+</section>
+
+<section class="features" id="features" aria-labelledby="features-h">
+  <div class="sec-head">
+    <p class="eyebrow rv">Features</p>
+    <h2 id="features-h" class="rv">Built For <span class="blue">Every Ministry</span> And Every Citizen</h2>
+  </div>
+  <div class="cards">
+    <article class="card rv"><span class="card-ic"><i data-icon="signal"></i></span><h3>Pay from any phone</h3><p>Smartphone wallet, QR code on the notice, or USSD on a basic phone. No internet needed for USSD.</p></article>
+    <article class="card rv"><span class="card-ic"><i data-icon="users"></i></span><h3>Ghost workers caught</h3><p>Every name is checked with the account holder at the switch. Shared phones and double payments are flagged before anyone is paid.</p></article>
+    <article class="card rv"><span class="card-ic"><i data-icon="percent"></i></span><h3>Automatic revenue split</h3><p>Each fee is split between the agency, the service partner, fees and the treasury by versioned rules, to the cent.</p></article>
+    <article class="card rv"><span class="card-ic"><i data-icon="receipt"></i></span><h3>Verifiable receipts</h3><p>Every payment gets a receipt with a code anyone can check online, so a fake receipt is caught at once.</p></article>
+    <article class="card rv"><span class="card-ic"><i data-icon="dashboard"></i></span><h3>Live dashboards and reports</h3><p>Each role sees its own totals, trends and reconciliation, and downloads them as CSV, PDF or Excel.</p></article>
+    <article class="card rv"><span class="card-ic"><i data-icon="shieldCheck"></i></span><h3>Full audit log</h3><p>Every sign-in, approval and payment step is recorded in an insert-only log, with personal data masked.</p></article>
+  </div>
+</section>
+
+<section class="how" id="how" aria-labelledby="how-h">
+  <div class="sec-head">
+    <p class="eyebrow rv">How it works</p>
+    <h2 id="how-h" class="rv">From Payroll File To <span class="blue">Paid And Receipted</span></h2>
+  </div>
+  <div class="tabs rv" role="tablist" aria-label="Who is it for">
+    <button role="tab" id="tab-gov" aria-controls="panel-gov" aria-selected="true" type="button">For government</button>
+    <button role="tab" id="tab-cit" aria-controls="panel-cit" aria-selected="false" tabindex="-1" type="button">For citizens</button>
+  </div>
+
+  <div class="panel" id="panel-gov" role="tabpanel" aria-labelledby="tab-gov">
+    <ol class="steps">
+      <li><button type="button" class="step on" data-img="gov-1-upload" data-alt="Portal: New payment batch, upload the payroll file"><span class="num">01</span><span><b>Upload</b>The payroll file the ministry already has, or build it in the portal.</span></button></li>
+      <li><button type="button" class="step" data-img="gov-2-approve" data-alt="Portal: Approvals overview for the checker"><span class="num">02</span><span><b>Approve</b>A second officer approves. Nobody approves their own batch.</span></button></li>
+      <li><button type="button" class="step" data-img="gov-3-check" data-alt="Portal: payroll integrity check flags shared phones, double payments and name mismatches"><span class="num">03</span><span><b>Check</b>Every name is matched with the account holder at the switch.</span></button></li>
+      <li><button type="button" class="step" data-img="gov-4-pay" data-alt="Portal: a completed batch, every record paid"><span class="num">04</span><span><b>Pay</b>Each person is paid at their own bank or wallet, with status per record.</span></button></li>
+      <li><button type="button" class="step" data-img="gov-5-reconcile" data-alt="Portal: settlement summary, portal totals match the switch"><span class="num">05</span><span><b>Reconcile</b>Totals per bank and wallet are matched with the switch.</span></button></li>
+    </ol>
+    <figure class="shot laptop"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div><img src="/landing/gov-1-upload.webp" alt="Portal: New payment batch, upload the payroll file" width="960" height="600" loading="lazy"></figure>
+  </div>
+
+  <div class="panel" id="panel-cit" role="tabpanel" aria-labelledby="tab-cit" hidden>
+    <ol class="steps">
+      <li><button type="button" class="step on" data-img="cit-1-sms" data-alt="Phone: the bill arrives as an SMS from LRA"><span class="num">01</span><span><b>Get bill by SMS</b>The bill arrives by SMS and email, with a pay code and a Pay now link.</span></button></li>
+      <li><button type="button" class="step" data-img="cit-2-pay" data-alt="Sapo Wallet: choose who you are paying"><span class="num">02</span><span><b>Pay by wallet or QR</b>Confirm in any wallet, or scan the QR code on the printed notice.</span></button></li>
+      <li><button type="button" class="step" data-img="cit-3-ussd" data-alt="Basic phone: the SMS gives a USSD code to dial"><span class="num">03</span><span><b>Or pay by USSD</b>No smartphone? Dial the code on a basic phone and confirm with the wallet PIN.</span></button></li>
+      <li><button type="button" class="step" data-img="cit-4-receipt" data-alt="Sapo Wallet: Payment successful with the receipt"><span class="num">04</span><span><b>Get receipt</b>The receipt opens on the phone, and anyone can verify it online.</span></button></li>
+    </ol>
+    <figure class="shot mobile"><div class="phone phone-sm"><div class="phone-screen"><img src="/landing/cit-1-sms.webp" alt="Phone: the bill arrives as an SMS from LRA" width="440" height="749" loading="lazy"></div></div></figure>
+  </div>
+</section>
+
+<section class="security" id="security" aria-labelledby="security-h">
+  <div class="sec-inner">
+    <div class="sec-head">
+      <p class="eyebrow light rv">Security</p>
+      <h2 id="security-h" class="rv">Safe By Design, <span class="sky">Checked At Every Step</span></h2>
+    </div>
+    <div class="sec-grid">
+      <div class="sec-item rv"><span class="sec-ic"><i data-icon="approvals"></i></span><h3>Maker and checker</h3><p>One officer prepares a batch, a different officer approves it.</p></div>
+      <div class="sec-item rv"><span class="sec-ic"><i data-icon="key"></i></span><h3>Signed requests</h3><p>Every request to the switch is signed, and every callback is checked.</p></div>
+      <div class="sec-item rv"><span class="sec-ic"><i data-icon="rules"></i></span><h3>Insert-only split records</h3><p>Split records and rule versions can be added, never changed or deleted.</p></div>
+      <div class="sec-item rv"><span class="sec-ic"><i data-icon="shieldCheck"></i></span><h3>Audit log</h3><p>Who did what and when, with phone numbers and emails masked.</p></div>
+      <div class="sec-item rv"><span class="sec-ic"><i data-icon="users"></i></span><h3>Role access</h3><p>Each role and each agency sees only its own data.</p></div>
+      <div class="sec-item rv"><span class="sec-ic"><i data-icon="circleCheck"></i></span><h3>Receipt verification</h3><p>A receipt code shows the real payment, so a changed receipt is caught.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="faq" id="faq" aria-labelledby="faq-h">
+  <div class="sec-head">
+    <p class="eyebrow rv">FAQ</p>
+    <h2 id="faq-h" class="rv">Questions, <span class="blue">Answered</span></h2>
+  </div>
+  <div class="faq-list rv">
+    <details><summary>Do citizens need a smartphone?<i data-icon="chevron"></i></summary><p>No. A citizen with a basic phone dials the USSD code from the bill SMS and confirms with the wallet PIN. Smartphone users can pay in their wallet, by the Pay now link or by scanning the QR code on the notice.</p></details>
+    <details><summary>Which wallets work?<i data-icon="chevron"></i></summary><p>Any bank or mobile wallet connected to the national Mojaloop switch. GoPay talks to the switch, not to each wallet, so a wallet that joins the switch works without changes. On the hackathon hub, payments came from our own test wallet and from another tool's wallet.</p></details>
+    <details><summary>How is the fee split?<i data-icon="chevron"></i></summary><p>Each payment is split between the collecting agency, the service partner, the hub and wallet fees, and the treasury, by rules that are versioned and never edited. Rounding is fixed so the parts always add up to the amount paid, to the cent.</p></details>
+    <details><summary>Can a receipt be faked?<i data-icon="chevron"></i></summary><p>A receipt can be edited on a computer, but it will not pass. Each receipt carries a verification code: checking it shows the real payment from GoPay's records, so a changed amount or name is caught.</p></details>
+    <details><summary>What does a ministry need to start?<i data-icon="chevron"></i></summary><p>A government account at a bank on the switch, and staff accounts in the portal for a maker and a checker. The payroll can be the spreadsheet the ministry already uses. No new system is needed.</p></details>
+    <details><summary>Is this live?<i data-icon="chevron"></i></summary><p>It ran live on the Mojaloop Liberia hackathon hub in December 2026: GoPay recorded 26 payroll payments and 17 fee payments committed at the switch, each one reconciled. The demo you can try here uses simulated payments: no real money moves.</p></details>
+  </div>
+</section>
+
+<section class="cta" aria-labelledby="cta-h">
+  <div class="cta-in">
+    <div class="cta-text">
+      <p class="eyebrow light">Try it now</p>
+      <h2 id="cta-h">See it on your own phone</h2>
+      <p>Point your phone camera at the code. The citizen phone opens with demo wallets, bills and receipts. Simulated payments only.</p>
+      <div class="cta-btns">
+        <a class="btn-light" href="/portal">Open the portal <i data-icon="chevronRight"></i></a>
+        <a class="btn-ghost" href="/portal#/demo-devices">Demo devices (presenter)</a>
+      </div>
+    </div>
+    <div class="cta-qr">
+      <img src="/landing/qr.svg?to=phone" alt="QR code that opens the GoPay citizen phone demo" width="220" height="220" loading="lazy">
+      <p>Opens the citizen phone</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-brand">
+      <img src="/landing/logo.webp" alt="GoPay Liberia" width="320" height="122" loading="lazy">
+      <p>Government payments on the Mojaloop payment switch: payroll out, fees in, every cent traceable.</p>
+    </div>
+    <nav class="foot-links" aria-label="Footer">
+      <a href="#about">About</a><a href="#features">Features</a><a href="#how">How it works</a><a href="#security">Security</a><a href="#faq">FAQ</a>
+      <a href="/portal">Portal</a><a href="/verify">Verify a receipt</a>
+      <a href="https://github.com/Moriis21/GoPayLiberia" rel="noopener">Open source on GitHub <i data-icon="external"></i></a>
+    </nav>
+  </div>
+  <p class="foot-note">Built by Team Loop Masters for the Mojaloop Liberia Hackathon 2026.</p>
+</footer>
+
+<dialog class="modal" id="try" aria-labelledby="try-h">
+  <form method="dialog"><button class="modal-x" aria-label="Close"><i data-icon="close"></i></button></form>
+  <h2 id="try-h">Try it on your phone</h2>
+  <p>Point your phone camera at the code and tap the link. The citizen phone opens: Messages, Email, Sapo Wallet and the dialler.</p>
+  <img class="modal-qr" src="/landing/qr.svg?to=phone" alt="QR code that opens the GoPay citizen phone demo" width="220" height="220" loading="lazy">
+  <p class="modal-links"><a href="/phone.html">Open it here instead</a> · <a href="/ussd.html">USSD phone</a> · <a href="/portal#/demo-devices">Demo devices</a></p>
+  <p class="modal-note">Simulated payments only: no real money moves.</p>
+</dialog>
+
+<dialog class="modal" id="howto" aria-labelledby="howto-h">
+  <form method="dialog"><button class="modal-x" aria-label="Close"><i data-icon="close"></i></button></form>
+  <h2 id="howto-h">Add GoPay to your Home screen</h2>
+  <div class="howto-ios"><h3>iPhone (Safari)</h3><ol><li>Tap <b>Share</b> at the bottom of the screen.</li><li>Scroll and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol></div>
+  <div class="howto-and"><h3>Android (Chrome)</h3><ol><li>Tap the menu (three dots) at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Tap <b>Install</b>.</li></ol></div>
+  <p class="modal-note">Installing needs the https address of GoPay.</p>
+</dialog>
+</body>
+</html>
