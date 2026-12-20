@@ -33,7 +33,8 @@ function stream(req, res, info, onEvent) {
   conns.set(id, { ...info, since: new Date().toISOString() });
   const listeners = Object.entries(onEvent(send));
   for (const [ev, fn] of listeners) bus.on(ev, fn);
-  const beat = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, HEARTBEAT_MS);
+  // A real event (not a comment), so the page can tell the stream is still flowing; some tunnels hold a stream back.
+  const beat = setInterval(() => send('ping', {}), HEARTBEAT_MS);
   const done = () => {
     clearInterval(beat);
     for (const [ev, fn] of listeners) bus.off(ev, fn);

@@ -604,7 +604,7 @@
       start = null;
     }, { passive: true });
   }
-  window.gopayPhoneTest = { power: () => power && power.state, goBack, home: () => home(), app: () => S.app, powerOff: () => powerOff(), boot: () => boot(), lock: () => lockScreen(true) };
+  window.gopayPhoneTest = { power: () => power && power.state, goBack, home: () => home(), app: () => S.app, powerOff: () => powerOff(), boot: () => boot(), lock: () => lockScreen(true), liveUp: () => !!(S.live && S.live.up) };
 
   // ---------- Top bar ----------
   function choose({ msisdn, email, mode }) {

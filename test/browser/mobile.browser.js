@@ -233,6 +233,22 @@ test('a dropped connection shows "Reconnecting"; a bill sent meanwhile arrives w
   await ctx.close();
 });
 
+test('a tunnel that holds the live stream back: the phone still gets the bill within a few seconds by checking', async () => {
+  const { ctx, page, errors } = await phone(`/phone.html?msisdn=${P2}&mode=smart`, IPHONE);
+  // The stream opens but no message ever comes through (as some tunnels and proxies do).
+  await page.route('**/api/live/phone**', route => route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }, body: ': held\n\n' }));
+  await page.reload();
+  await page.locator('.pz-home').waitFor();
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => window.gopayPhoneTest.liveUp()), false, 'not trusted until hello arrives');
+  const t0 = Date.now();
+  const bill = await H.issueBill(api, { msisdn: P2, amount: '2.40' });
+  await page.locator('.pz-banner', { hasText: bill.reference }).waitFor({ timeout: 6000 });
+  assert.ok(Date.now() - t0 < 5000, `${Date.now() - t0} ms`);
+  assert.deepEqual(errors.filter(e => !/event-stream|EventSource/i.test(e)), []);
+  await ctx.close();
+});
+
 test('the phone\'s Back button and back gesture stay inside the app; swipe up from the bottom goes home', async () => {
   const { ctx, page, errors } = await phone(`/phone.html?msisdn=${P1}&mode=smart`, PIXEL);
   await page.locator('.pz-home').waitFor();

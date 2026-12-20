@@ -137,6 +137,7 @@ The phone simulators on real phones, live, with **simulated transactions only** 
 - `/api/live/portal`: signed-in users only. A new bill or a payment refreshes the open page (references, reference detail, dashboards, notifications, batches, approvals, issues, settlement, hub). A page where you are typing is never refreshed.
 - `/api/live/devices` and `/api/live/test-message`: administrators only (Demo devices).
 - If the connection drops, the page shows "Reconnecting", tries again with growing pauses (up to 15 s), shows "Back online" and catches up. While it is down, it checks every 3 seconds.
+- The page trusts the stream only once the server's first message has arrived, and a ping comes every 15 s. Some tunnels and proxies open the stream but hold its messages back: the page then quietly checks every 3 seconds, and after 40 s of silence it opens the stream again.
 
 **Demo phone numbers** (made up, not real people): 89898989 (Comfort Kollie), 181818118 (James Sumo), 28282828 (Hawa Kamara). Each gets a practice wallet with USD 1,000 and LRD 100,000, added once when the app starts in mock mode, never on the live hub.
 

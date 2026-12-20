@@ -1,7 +1,10 @@
 // Live updates (MOBILE_DEVICE_MODE): one server-sent events connection per page, used by the phone pages and the portal.
 // GoPayLive.connect(url, handlers) opens it; handlers get the server's events (inbox, flow, change) plus:
-//   up()   the connection is open (also after a reconnect: the page then fetches what it missed)
+//   up()   messages are flowing (also after a reconnect: the page then fetches what it missed)
 //   down() the connection dropped (the page falls back to checking every few seconds)
+// "Flowing" means the server's hello arrived, not just that the connection opened: some proxies and tunnels open the
+// stream but hold its messages back. Until hello arrives, and after 40 s with nothing (the server sends a ping every
+// 15 s), the page keeps checking every few seconds by itself, so a message is never more than a few seconds late.
 // While it is down a small "Reconnecting" sign shows; it reconnects on its own, and again when the phone wakes up.
 // The events say only that something changed: the page reads the details through its usual endpoints.
 (function () {
@@ -31,23 +34,30 @@
   const hideSign = () => { if (sign) sign.hidden = true; };
 
   function connect(urlOf, handlers = {}) {
-    let es = null, closed = false, wasUp = false, retry = null, delay = 1000, downSince = 0;
+    let es = null, closed = false, wasUp = false, retry = null, delay = 1000, downSince = 0, flowing = false, seen = 0;
+    const STALL_MS = 40000;
     const url = () => (typeof urlOf === 'function' ? urlOf() : urlOf);
     function open() {
       clearTimeout(retry);
       if (closed) return;
       if (es) es.close();
+      flowing = false;
       es = new EventSource(url());
-      es.onopen = () => {
-        delay = 1000;
+      es.onopen = () => { delay = 1000; };
+      const heard = () => { seen = Date.now(); };
+      es.addEventListener('ping', heard);
+      es.addEventListener('hello', () => {
+        heard();
+        flowing = true;
         clearTimeout(signTimer);
         if (downSince) { showSign('Back online', 'ok'); signTimer = setTimeout(hideSign, 1800); }
         downSince = 0;
         wasUp = true;
         if (handlers.up) handlers.up();
-      };
+      });
       es.onerror = () => {
         if (closed) return;
+        flowing = false;
         if (!downSince) {
           downSince = Date.now();
           if (handlers.down) handlers.down();
@@ -59,22 +69,29 @@
       };
       for (const [ev, fn] of Object.entries(handlers)) {
         if (['up', 'down'].includes(ev)) continue;
-        es.addEventListener(ev, e => { let d = {}; try { d = JSON.parse(e.data || '{}'); } catch { /* empty */ } fn(d); });
+        es.addEventListener(ev, e => { heard(); let d = {}; try { d = JSON.parse(e.data || '{}'); } catch { /* empty */ } fn(d); });
       }
     }
     // A phone that slept (screen off, app in the background) often loses the stream: reconnect and catch up on waking.
     const wake = () => {
       if (document.visibilityState !== 'visible' || closed) return;
       if (!es || es.readyState !== EventSource.OPEN) open();
-      else if (handlers.up) handlers.up();
+      else if (flowing && handlers.up) handlers.up();
     };
     document.addEventListener('visibilitychange', wake);
     addEventListener('online', wake);
+    // A stream that went quiet (held back on the way, or silently cut): fall back to checking, and open it again.
+    const watch = setInterval(() => {
+      if (closed || !flowing || Date.now() - seen < STALL_MS) return;
+      flowing = false;
+      if (handlers.down) handlers.down();
+      open();
+    }, 5000);
     open();
     return {
       reconnect: open,
-      get up() { return !!es && es.readyState === EventSource.OPEN; },
-      close() { closed = true; clearTimeout(retry); if (es) es.close(); document.removeEventListener('visibilitychange', wake); removeEventListener('online', wake); },
+      get up() { return flowing && !!es && es.readyState === EventSource.OPEN; },
+      close() { closed = true; clearTimeout(retry); clearInterval(watch); if (es) es.close(); document.removeEventListener('visibilitychange', wake); removeEventListener('online', wake); },
     };
   }
   window.GoPayLive = { connect };
