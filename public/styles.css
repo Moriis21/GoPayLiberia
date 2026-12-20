@@ -735,3 +735,6 @@ tr.bc-bad input, tr.bc-bad select { border-color: #f1b8b3; background: #fff8f7; 
 .uc-log pre { margin: 4px 0 0; padding: 8px 10px; border-radius: 6px; background: #F4F6F8; font-size: 12.5px; white-space: pre-wrap; border-left: 4px solid #1D5FB4; }
 .uc-log pre.end { border-left-color: #0F6B4F; }
 @media (max-width: 900px) { .uc-wrap { grid-template-columns: 1fr; } }
+
+.uc-btns .btn, .dd-card .btn { display: inline-flex; align-items: center; gap: 6px; }
+.uc-btns .btn svg, .dd-card .btn svg { width: 16px; height: 16px; }

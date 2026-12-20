@@ -166,8 +166,9 @@ Files and values for each step: [demo script in detail](#demo-script-in-detail).
 17. [Receipt verification](#receipt-verification)
 18. [Pay codes and Pay now links](#pay-codes-and-pay-now-links)
 19. [Citizen phone simulator](#citizen-phone-simulator)
-20. [Tests, scaling and project layout](#tests)
-21. [Known limits and open items](#known-limits-and-open-items)
+20. [Real phones](#real-phones)
+21. [Tests, scaling and project layout](#tests)
+22. [Known limits and open items](#known-limits-and-open-items)
 
 ## How it works
 
@@ -402,6 +403,33 @@ One official receipt for every channel, behind `OFFICIAL_RECEIPTS_ENABLED` (on b
 
 In Notification settings, admins see whether real email is ON (with the mail server's name) or OFF, and can send a short test email to an address they type (`EMAIL_TEST_ENABLED`, on by default). With SMTP off it says "Real email is off: messages go to the GoPay outbox" and shows the outbox entry; with SMTP on it says whether the mail server accepted it. The SMTP user and password are never shown. At most 5 test emails a minute; each one is in the audit log. In the phone simulator's Email app, attachments open when tapped (the QR notice as a picture, the receipt as a PDF). [Screenshot](docs/evidence/Email%20Check.png).
 
+## Real phones
+
+The demo can run on real phones that judges hold. Every part is off by default and set in `.env` only; with nothing set, GoPay works exactly as before. All settings, with step-by-step setup: [docs/Configuration.md](docs/Configuration.md).
+
+**What works without any extra hardware**
+
+- **Device mode** (`DEVICE_MODE_ENABLED`): opened on a real phone, the smartphone, basic phone, USSD phone and Sapo Wallet fill the screen with no drawn frame; on a laptop the drawn phone stays. The phone really vibrates when a bill arrives, keys give a short buzz, sounds start after the first tap, the phone's own keyboard opens for typing, and the QR scan uses the real camera (with photo and typing as fallback). [Smartphone](docs/evidence/Device%20Mode%20Smartphone.png), [basic phone](docs/evidence/Device%20Mode%20Basic%20Phone.png).
+- **Install as an app** (`PWA_ENABLED`): Sapo Wallet, the citizen phone and the USSD phone can be added to the home screen and open full screen like an app. The service worker never stores payments, bills or receipts.
+- **Demo devices** (`DEMO_DEVICES_ENABLED`, admin): one QR code per phone page with the demo number already chosen. Judges scan it and the phone page opens on their own phone. [Screenshot](docs/evidence/Demo%20Devices%20QR.png).
+- **USSD callback test** (`USSD_PROVIDER=aggregator`, admin): sends the same requests a USSD aggregator sends and shows every raw `CON` or `END` reply. [Screenshot](docs/evidence/USSD%20Callback%20Test.png).
+
+**What needs hardware or an operator**
+
+- **Real SMS** (`SMS_PROVIDER=android_gateway`): needs a spare Android phone with a SIM and the free "SMS Gateway for Android" app. SMS go only to real numbers listed in `PHYSICAL_DEVICE_MAP` (the allow list), at most 20 an hour, and still appear in the simulator. Delivery status (Sent, Delivered, Failed) shows in the Notification log. If the gateway is down the SMS stays simulated and a payment never waits. Africa's Talking and Twilio adapters are ready and need an account. Optional: a mapped phone texts `BILL <pay code>` and gets the bill and a Pay now link back; a PIN is never accepted by SMS.
+- **Real email** (`EMAIL_PROVIDER=smtp`): needs a mail account (for example Gmail with an app password). Email goes only to `EMAIL_ALLOW_LIST`, with the branded receipt PDF.
+- **Real USSD**: dialling `*code#` on a physical phone needs Lonestar Cell MTN, Orange Liberia or an aggregator to route a short code to GoPay. The callback is built and tested; what to ask for is in [docs/Real USSD Setup.md](docs/Real%20USSD%20Setup.md).
+
+**Run the demo on real phones (practice app)**
+
+1. Start the practice app on port 3001 and an HTTPS tunnel to it (ngrok). Put the HTTPS address in `PUBLIC_BASE_URL` and restart.
+2. In `.env` turn on `DEVICE_MODE_ENABLED`, `PWA_ENABLED` and `DEMO_DEVICES_ENABLED`.
+3. Sign in as admin, open **Demo devices**, choose the demo number and show the QR codes. Each judge scans one with the phone camera.
+4. Tap once on the phone to turn on sound. Optional: Install (Android) or Share, Add to Home Screen (iPhone).
+5. On the laptop, sign in as the revenue officer and issue a bill to the demo number. The SMS (and email) arrive on the phone pages within 5 seconds, with a vibration.
+6. Pay it on the phone: Pay now in the SMS, the pay code in Sapo Wallet, the QR, or `*227#` on the basic or USSD phone. The receipt opens on the phone, and the bill shows Paid with its split in the portal.
+7. For SMS on the judge's own SIM: set up the SMS gateway phone and add the judge's number to `PHYSICAL_DEVICE_MAP` (see docs/Configuration.md).
+
 ## Create batch, dashboards and reports (extras)
 
 Portal extras, each behind its own setting and off unless set to `true`. With all of them off the portal is exactly as before.
@@ -420,7 +448,7 @@ Demo history for the charts on the practice app: `node --env-file=.env scripts/s
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/gopay_test npm test
 ```
 
-Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 127 tests (latest run: 126 pass, 0 failing, the 5,000-record load test skipped and run separately): the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone, 9 for the phone simulator, 6 for creating batches in the portal, 5 for dashboards and reports, 8 for the audit log and page dashboards, and 5 for phone sounds, power and navigation. Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
+Use an empty throwaway database: the end-to-end test wipes it. Set `SKIP_LOAD_TEST=true` to skip the 5,000-record batch. 141 tests (latest run: 140 pass, 0 failing, the 5,000-record load test skipped and run separately): the demo order D-01 to D-08, every exception scenario, the bonus items including a 5,000-record batch, both use cases through the Pivotal stand-in, and the split engine against both worked examples, the rounding rule and about 200 generated amounts per rule that must add back to G exactly, plus tests for the extras: 11 for notifications and issues, 6 for USSD, 7 for the integrity check, 5 for receipt verification, 8 for pay codes, 2 for dates in the app's time zone, 9 for the phone simulator, 6 for creating batches in the portal, 5 for dashboards and reports, 8 for the audit log and page dashboards, 5 for phone sounds, power and navigation, and 14 for real phones (allow lists, hourly limit, gateway down or slow, delivery status, inbound BILL, email allow list and receipt PDF, device mode and install files, the USSD callback, and settings off = as before). Browser tests: `npm run test:browser` drives every phone simulator in Chromium with Playwright (27 tests: lock screen, apps, wallet tabs, QR, receipts, keypad, text modes, USSD menus, wrong code, wrong PIN, timeout, cancel, already paid, amount mismatch, device mode and install). Latest run: [docs/Test Results.txt](docs/Test%20Results.txt).
 
 **Scaling (G2P-B3).** On the mock hub, 5,000 records validate in about 6 s and execute in about 2.5 minutes, about 35 payments a second ([result](docs/load-test-result.txt)). 70,000 beneficiaries a month is about 1 payment a second over a working day. To go further: more concurrent lookups (`G2P_CONCURRENCY`), several bulk calls per large batch, and execution in a separate worker reading from a queue. One row per record, keyed by transfer ID, already supports this.
 
@@ -454,6 +482,8 @@ test/           unit, end-to-end and Pivotal tests
 | Currency at the quote | `calculate_fee` carries no currency, so the right number in the wrong currency is not caught there |
 | Security | No rate limiting or MFA; sessions are a 12-hour JWT cookie. Fine for the sandbox, not for production |
 | QR camera | Needs https or localhost; on plain http the wallet offers a photo or typing instead |
+| Real USSD on a physical phone | Needs an operator (Lonestar Cell MTN, Orange Liberia) or an aggregator to route a short code; GoPay's callback is ready ([setup](docs/Real%20USSD%20Setup.md)) |
+| Real SMS | Needs a spare Android phone with a SIM running SMS Gateway for Android, or an Africa's Talking or Twilio account |
 
 ## Brand and licence
 

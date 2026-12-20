@@ -84,3 +84,7 @@ html.gp-device .u-timer { position: fixed; right: 12px; top: calc(56px + env(saf
 .gp-install-go[hidden] { display: none; }
 .gp-install-x { width: 40px; height: 40px; border: 0; border-radius: 20px; background: none; color: #C9D2DA; display: grid; place-items: center; padding: 0; }
 .gp-install-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+/* A new-bill notification slides over the top: the settings button steps aside until it goes. */
+html.gp-device body:has(.pz-banner:not([hidden])) .gp-gear { opacity: 0; pointer-events: none; }
+html.gp-device .gp-gear { transition: opacity .2s; }
