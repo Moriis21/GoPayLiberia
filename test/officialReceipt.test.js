@@ -10,7 +10,7 @@ const P = require('../public/phone-core');
 
 const DB = process.env.TEST_DATABASE_URL;
 if (!DB) { test('official receipt skipped: set TEST_DATABASE_URL', { skip: true }, () => {}); return; }
-const PIN = String(crypto.randomInt(1000, 10000));   // made up for this run only
+const PIN = String(crypto.randomInt(2200, 10000));   // made up for this run only (never a year that a receipt prints)
 Object.assign(process.env, { DATABASE_URL: DB, JWT_SECRET: 'receipt-secret-value', DEMO_PASSWORD: 'receipt-password-1', MOJALOOP_MODE: 'mock',
   SYNC_EXECUTION: 'true', MOCK_LATENCY_MS: '0', USSD_ENABLED: 'true', USSD_DEMO_PIN: PIN, PAY_CODES_ENABLED: 'true', PHONE_SIMULATOR_ENABLED: 'true',
   PUBLIC_BASE_URL: 'https://pay.example.gov.lr' });
@@ -90,7 +90,9 @@ test('USSD: final screen points to the SMS; the receipt SMS carries the /r/ link
     assert.ok(words.replace(/\n/g, '').includes(w), `PDF has ${w}`);
   assert.ok(!words.includes('AGENCY COPY'));
   // No secrets and no full phone number.
-  for (const secret of ['receipt-secret-value', 'receipt-password-1', PIN, A, m[2]]) assert.ok(!words.includes(secret) && !pdf.body.toString('latin1').includes(secret), 'no secrets');
+  for (const secret of ['receipt-secret-value', 'receipt-password-1', A, m[2]]) assert.ok(!words.includes(secret) && !pdf.body.toString('latin1').includes(secret), 'no secrets');
+  // The 4-digit PIN: as a word in the receipt's text. (4 random digits can turn up by chance inside compressed PDF bytes.)
+  assert.ok(!new RegExp(`(^|\\D)${PIN}(\\D|$)`).test(words), 'no PIN');
   assert.ok(!/[—–]/.test(words), 'no em dashes');
   // A wrong or malformed token: 404, nothing shown.
   assert.equal((await request(app).get('/r/AAAAAAAAAAAAAAAAAAAAAA')).status, 404);
