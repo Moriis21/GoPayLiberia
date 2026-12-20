@@ -719,3 +719,19 @@ tr.bc-bad input, tr.bc-bad select { border-color: #f1b8b3; background: #fff8f7; 
 .real-st.ok b { color: #0F6B4F; } .real-st.bad b { color: #B42318; } .real-st.wait b { color: #8A5A00; }
 .real-st small { color: #5E6B78; }
 .real-st .real-err { color: #B42318; }
+
+/* USSD callback test (USSD_PROVIDER=aggregator) */
+.uc-wrap { display: grid; grid-template-columns: 340px 1fr; gap: 24px; padding: 18px; align-items: start; }
+.uc-left { display: flex; flex-direction: column; gap: 10px; }
+.uc-left label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.uc-btns { display: flex; gap: 8px; }
+.uc-screen { min-height: 190px; margin: 0; padding: 10px 12px; border: 6px solid #0B0D0E; border-radius: 8px; background: #C5D3B4; color: #1F2A18;
+  font: 14px/1.35 "Lucida Console", "Courier New", monospace; white-space: pre-wrap; }
+.uc-form { display: flex; gap: 8px; }
+.uc-answer { flex: 1; min-height: 40px; }
+.uc-right h2 { margin: 0 0 8px; font-size: 16px; }
+.uc-log { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto; }
+.uc-log code { font-size: 12px; word-break: break-all; color: #5E6B78; }
+.uc-log pre { margin: 4px 0 0; padding: 8px 10px; border-radius: 6px; background: #F4F6F8; font-size: 12.5px; white-space: pre-wrap; border-left: 4px solid #1D5FB4; }
+.uc-log pre.end { border-left-color: #0F6B4F; }
+@media (max-width: 900px) { .uc-wrap { grid-template-columns: 1fr; } }

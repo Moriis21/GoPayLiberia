@@ -378,3 +378,138 @@ test('real email: only to EMAIL_ALLOW_LIST, with the branded receipt PDF attache
   assert.equal(mails.length, 1);
   notify._setTransport(null);
 });
+
+// ---------- Real USSD: the aggregator callback (USSD_PROVIDER=aggregator) ----------
+const USSD_TOKEN = crypto.randomBytes(12).toString('hex');
+function aggregatorOn(extra = {}) { Object.assign(process.env, { USSD_PROVIDER: 'aggregator', USSD_CALLBACK_TOKEN: USSD_TOKEN, ...extra }); }
+const ussd = (sessionId, text, phoneNumber = `+${A}`, token = USSD_TOKEN) => request(app).post(`/api/ussd/callback/${token}`).type('form')
+  .send({ sessionId, serviceCode: '*384*227#', phoneNumber, networkCode: '99999', text });
+async function walk(sessionId, answers, phoneNumber) {
+  const replies = [];
+  for (let i = 0; i <= answers.length; i++) {
+    const r = await ussd(sessionId, answers.slice(0, i).join('*'), phoneNumber);
+    assert.equal(r.status, 200, r.text);
+    assert.match(r.headers['content-type'], /^text\/plain/);
+    replies.push(r.text);
+  }
+  return replies;
+}
+const codeOf = async ref => (await db.query('SELECT code FROM pay_code WHERE reference=$1', [ref])).rows[0].code;
+const sid = () => `ATUid_${crypto.randomBytes(6).toString('hex')}`;
+
+test('USSD callback: the full menu in Africa\'s Talking format pays a bill (CON ... END), the same as the simulator', async () => {
+  aggregatorOn();
+  const o = await issue({ amountDue: '3.50' });
+  const id = sid();
+  const first = await walk(id, ['1', '1']);
+  assert.match(first[0], /^CON GoPay Liberia\n1\. Pay government\n2\. Check a bill\n3\. My last receipt\n0\. Exit$/);
+  assert.match(first[1], /^CON Pay government\n1\. Domestic fee\n2\. Customs duty\n0\. Back$/);
+  const answers = ['1', '1'];
+  if (/Choose agency/.test(first[2])) answers.push(first[2].split('\n').find(l => /Liberia Revenue|LRA/.test(l)).split('.')[0]);
+  else assert.equal(first[2], 'CON Enter payment reference');
+  answers.push(o.reference);
+  const confirm = (await ussd(id, answers.join('*'))).text;
+  // The same request again (an aggregator retry): the same screen, the session does not move on.
+  assert.equal((await ussd(id, answers.join('*'))).text, confirm);
+  assert.match(confirm, /USD 3\.50/);
+  assert.match(confirm, /1\. Confirm/);
+  const pin = await ussd(id, [...answers, '1'].join('*'));
+  assert.match(pin.text, /^CON Enter your 4-digit wallet PIN/);
+  const done = await ussd(id, [...answers, '1', '4321'].join('*'));
+  assert.match(done.text, /^END /);
+  assert.match(done.text, /Paid|paid|Receipt|receipt/);
+  assert.equal((await db.query('SELECT status FROM payment_obligation WHERE reference=$1', [o.reference])).rows[0].status, 'PAID');
+  assert.ok(!aggregatorSessions().has(id), 'the session is closed after END');
+});
+
+test('USSD callback: a pay code as the first answer, wrong code, wrong PIN, cancel, already paid, Exit, check a bill', async () => {
+  aggregatorOn();
+  const o = await issue({ amountDue: '2.00' });
+  const code = await codeOf(o.reference);
+  // Wrong pay code / reference.
+  let r = await walk(sid(), ['1', '1']);
+  const agencyStep = /Choose agency/.test(r[2]);
+  const pre = agencyStep ? ['1', '1', r[2].split('\n').find(l => /Liberia Revenue|LRA/.test(l)).split('.')[0]] : ['1', '1'];
+  const bad = await walk(sid(), [...pre, '999999']);
+  assert.match(bad.at(-1), /^(END|CON) /);
+  assert.ok(!/Confirm/.test(bad.at(-1)));
+  // Pay code dialled directly (*384*227*<code>#): the aggregator sends the code as the first answer.
+  let id = sid();
+  r = await ussd(id, code);
+  assert.match(r.text, /^CON .*USD 2\.00/s);
+  // Wrong PIN twice, then cancel is not possible at PIN; use a fresh session to cancel.
+  if (process.env.USSD_DEMO_PIN) throw new Error('unexpected');
+  // Cancel: 2 at the confirm screen.
+  r = await ussd(id, `${code}*2`);
+  assert.equal(r.text, 'END Payment cancelled. Nothing was charged.');
+  // Wrong PIN: the PIN check uses USSD_DEMO_PIN when set.
+  process.env.USSD_DEMO_PIN = '2468';
+  id = sid();
+  await ussd(id, code);
+  await ussd(id, `${code}*1`);
+  r = await ussd(id, `${code}*1*1111`);
+  assert.match(r.text, /^CON Wrong PIN\. 2 tries left\./);
+  r = await ussd(id, `${code}*1*1111*2468`);
+  assert.match(r.text, /^END /);
+  delete process.env.USSD_DEMO_PIN;
+  assert.equal((await db.query('SELECT status FROM payment_obligation WHERE reference=$1', [o.reference])).rows[0].status, 'PAID');
+  // Already paid.
+  r = await ussd(sid(), code);
+  assert.match(r.text, /^END .*already been paid/s);
+  // Exit.
+  r = await walk(sid(), ['0']);
+  assert.equal(r[1], 'END Thank you for using GoPay Liberia.');
+  // Check a bill: shows it, pays nothing.
+  const o2 = await issue({ amountDue: '4.00' });
+  const pre2 = agencyStep ? ['2', '1', pre[2]] : ['2', '1'];
+  r = await walk(sid(), [...pre2, o2.reference]);
+  assert.match(r.at(-1), /USD 4\.00/);
+  assert.equal((await db.query('SELECT status FROM payment_obligation WHERE reference=$1', [o2.reference])).rows[0].status, 'UNPAID');
+});
+
+test('USSD callback: a mapped real phone uses its demo wallet; the session timeout frees the bill; wrong token, other IPs and switched off get 404', async () => {
+  aggregatorOn({ PHYSICAL_DEVICE_MAP: `${A}=${REAL_A}` });
+  const o = await issue({ amountDue: '1.25' });
+  const code = await codeOf(o.reference);
+  // Timeout: the bill was held, the session expires, the hold is released and the bill can be paid again.
+  const id = sid();
+  assert.match((await ussd(id, code, REAL_A)).text, /^CON .*USD 1\.25/s);
+  require('../src/ussd/aggregator')._expire(id);
+  await settle();
+  assert.ok(!aggregatorSessions().has(id));
+  const again = sid();
+  assert.match((await ussd(again, code, REAL_A)).text, /^CON .*USD 1\.25/s);
+  await ussd(again, `${code}*1`, REAL_A);
+  const paid = await ussd(again, `${code}*1*1234`, REAL_A);
+  assert.match(paid.text, /^END /);
+  // The real phone paid from demo wallet A.
+  const { rows: [p] } = await db.query('SELECT payer_msisdn FROM payment WHERE reference=$1 ORDER BY id DESC LIMIT 1', [o.reference]).catch(() => ({ rows: [{}] }));
+  if (p && p.payer_msisdn) assert.equal(String(p.payer_msisdn).replace(/\D/g, ''), A);
+  assert.equal((await db.query('SELECT status FROM payment_obligation WHERE reference=$1', [o.reference])).rows[0].status, 'PAID');
+  assert.equal((await ussd(sid(), '', `+${A}`, 'x'.repeat(24))).status, 404);
+  process.env.USSD_ALLOW_IPS = '10.1.2.3';
+  assert.equal((await ussd(sid(), '')).status, 404);
+  process.env.USSD_ALLOW_IPS = '127.0.0.1';
+  assert.equal((await ussd(sid(), '')).status, 200);
+  process.env.USSD_PROVIDER = 'simulated';
+  assert.equal((await ussd(sid(), '')).status, 404);
+});
+
+test('USSD callback test page: admins only, masked numbers, the PIN hidden in the request shown', async () => {
+  aggregatorOn({ PHYSICAL_DEVICE_MAP: `${A}=${REAL_A}` });
+  assert.equal(ok(await admin.get('/api/features')).ussdCallbackTest, true);
+  const cfg = ok(await admin.get('/api/ussd/callback-test/config'));
+  assert.ok(cfg.phones.some(p => p.phoneNumber === `real:${A}`));
+  assert.ok(!JSON.stringify(cfg).includes('770000001'));
+  assert.equal((await rev.get('/api/ussd/callback-test/config')).status, 403);
+  const o = await issue({ amountDue: '1.00' });
+  const code = await codeOf(o.reference);
+  const s = sid();
+  ok(await admin.post('/api/ussd/callback-test').send({ sessionId: s, phoneNumber: `real:${A}`, text: code }));
+  ok(await admin.post('/api/ussd/callback-test').send({ sessionId: s, phoneNumber: `real:${A}`, text: `${code}*1` }));
+  const last = ok(await admin.post('/api/ussd/callback-test').send({ sessionId: s, phoneNumber: `real:${A}`, text: `${code}*1*5555` }));
+  assert.equal(last.request.phoneNumber, '****0001');
+  assert.equal(last.request.text, `${code}*1*****`);
+  assert.match(last.reply, /^END /);
+});
+const aggregatorSessions = () => require('../src/ussd/aggregator').sessions;

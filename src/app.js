@@ -64,7 +64,7 @@ function buildApp() {
   app.get('/api/features', auth.requireRole(), (_req, res) => res.json({ manualBatch: flag('MANUAL_BATCH_ENABLED'),
     dashboards: flag('DASHBOARDS_ENABLED'), reports: flag('REPORTS_ENABLED'),
     ...(flag('PAGE_DASHBOARDS_ENABLED') ? { pageDashboards: true } : {}), ...(flag('AUDIT_LOG_UI_ENABLED') ? { auditLog: true } : {}),
-    ...(flag('DEMO_DEVICES_ENABLED') ? { demoDevices: true } : {}) }));
+    ...(flag('DEMO_DEVICES_ENABLED') ? { demoDevices: true } : {}), ...(require('./ussd/aggregator').on() ? { ussdCallbackTest: true } : {}) }));
   app.use('/api/audit-log', require('./activity/routes').api);              // "Audit log" page (AUDIT_LOG_UI_ENABLED)
   app.use('/api/page-dashboards', require('./dashboards/pages').router);    // dashboard strip on each main page (PAGE_DASHBOARDS_ENABLED)
   app.use('/api/g2p/portal-batches', require('./g2p/portalBatch').router);
@@ -83,6 +83,7 @@ function buildApp() {
   app.use('/api/citizen', require('./p2g/citizenRoutes'));
   app.use('/api/notify', support.notify);
   app.use('/api/issues', support.issues);
+  app.use('/api/ussd', require('./ussd/aggregator').router);   // real USSD callback for an aggregator (USSD_PROVIDER=aggregator; 404 while simulated)
   app.use('/api/ussd', require('./ussd/routes'));
   app.use('/api/sms', require('./notify/smsRoutes'));   // real SMS delivery reports and inbound texts (SMS_PROVIDER; 404 while simulated)
   const verify = require('./p2g/verifyRoutes');   // receipt verification (RECEIPT_VERIFY_ENABLED)
