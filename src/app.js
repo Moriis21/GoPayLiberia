@@ -84,6 +84,7 @@ function buildApp() {
   app.use('/api/notify', support.notify);
   app.use('/api/issues', support.issues);
   app.use('/api/ussd', require('./ussd/routes'));
+  app.use('/api/sms', require('./notify/smsRoutes'));   // real SMS delivery reports and inbound texts (SMS_PROVIDER; 404 while simulated)
   const verify = require('./p2g/verifyRoutes');   // receipt verification (RECEIPT_VERIFY_ENABLED)
   app.use('/api/verify', verify.api);
   app.use(verify.page);

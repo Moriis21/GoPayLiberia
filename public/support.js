@@ -78,9 +78,20 @@ async function messagesFor(type, id, compact) {
 }
 
 // ---------- Admin: notification log ----------
+// Real delivery (SMS_PROVIDER, EMAIL_PROVIDER): what happened to the copy sent to a real phone or inbox.
+const REAL_WORDS = { QUEUED: ['Sending', 'wait'], SENT: ['Sent', 'ok'], DELIVERED: ['Delivered', 'ok'], FAILED: ['Failed, kept simulated', 'bad'],
+  FALLBACK: ['Provider not set up, kept simulated', 'bad'], SKIPPED_LIMIT: ['Hourly limit reached, kept simulated', 'wait'], SKIPPED_NOT_ALLOWED: ['Not on allow list, kept in outbox', 'wait'] };
+const PROVIDER_NAMES = { android_gateway: 'Android SMS gateway', africastalking: "Africa's Talking", twilio: 'Twilio', smtp: 'SMTP', simulated: 'simulated' };
+function realCell(r) {
+  if (!r.real) return '';
+  const [word, tone] = REAL_WORDS[r.real.status] || [r.real.status, 'wait'];
+  return h('span', { class: `real-st ${tone}`, title: r.real.error || '' }, h('b', {}, word), h('small', {}, `${r.real.to} · ${PROVIDER_NAMES[r.real.provider] || r.real.provider}`),
+    r.real.error ? h('small', { class: 'real-err' }, r.real.error) : null);
+}
 async function viewNotificationLog() {
   const d = await api('GET', '/api/notify/log');
   set(pageHead('bell', 'Notification log', 'Every SMS, email and in-app message sent by GoPay. Email goes to the outbox unless SMTP is set up.'),
+    d.realDelivery ? msg('info', `Real delivery is on. SMS: ${PROVIDER_NAMES[d.realDelivery.sms]}, only to phones in PHYSICAL_DEVICE_MAP. Email: ${PROVIDER_NAMES[d.realDelivery.email]}${d.realDelivery.email === 'smtp' ? ', only to EMAIL_ALLOW_LIST' : ''}. Every message also stays in this outbox and in the phone simulator.`) : null,
     filterTable({ noun: 'messages', rows: d.items, placeholder: 'Search messages',
       search: ['body', 'recipient', 'itemId', 'agencyCode', r => typeName(r.type)],
       filters: [{ label: 'Channel', all: 'All channels', get: r => r.channel, text: v => (CHANNEL[v] || [v])[0] },
@@ -90,7 +101,8 @@ async function viewNotificationLog() {
         { label: 'Type', render: r => typeName(r.type) }, { label: 'Agency', render: r => r.agencyCode || '' },
         { label: 'To', render: r => h('span', { class: 'mono' }, r.recipient) },
         { label: 'About', render: r => (r.itemType ? `${r.itemType} ${r.itemType === 'ticket' ? ticketNo(r.itemId) : r.itemId}` : '') },
-        { label: 'Message', render: r => h('div', { class: 'msg-text' }, h('span', {}, r.body)) }],
+        { label: 'Message', render: r => h('div', { class: 'msg-text' }, h('span', {}, r.body)) },
+        ...(d.realDelivery ? [{ label: 'Real delivery', render: realCell }] : [])],
       onClick: r => { if (r.link) location.hash = r.link; } }));
 }
 
@@ -153,6 +165,7 @@ async function emailCheck() {
       const r = await api('POST', '/api/notify/test-email', { to: to.value.trim() });
       if (r.realEmail) {
         put(out, r.status === 'SENT' ? msg('ok', `Test email sent to ${r.outbox.to}. Check that inbox (and its spam folder).`)
+          : r.status === 'OUTBOX' ? msg('warn', r.error || 'The email stayed in the GoPay outbox.')
           : msg('err', `The mail server did not accept the test email${r.error ? `: ${r.error}` : ''}.`));
         return;
       }

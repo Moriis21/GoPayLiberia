@@ -62,7 +62,7 @@ async function inbox({ msisdn, email }, sinceId = 0, id = null) {
   };
   const out = [];
   for (const r of rows) {
-    out.push({ id: Number(r.id), channel: r.channel, type: r.type, sender: r.channel === 'SMS' ? await sender(r.agency_id) : (r.agency_name || 'GoPay'),
+    out.push({ id: Number(r.id), channel: r.channel, type: r.type, sender: r.channel === 'SMS' ? (await sender(r.agency_id)) || 'GoPay' : (r.agency_name || 'GoPay'),
       subject: r.subject, body: r.body, reference: r.item_id, attachment: r.attachment && r.attachment.startsWith('RECEIPT:') ? 'receipt' : !!(r.attachment && r.attachment.startsWith('QR:')),
       ...(r.attachment && r.attachment.startsWith('RECEIPT:') ? await receiptOf(r.attachment.slice(8)) : {}), createdAt: r.created_at });
   }

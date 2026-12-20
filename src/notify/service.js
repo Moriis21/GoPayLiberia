@@ -74,10 +74,14 @@ async function saveSettings(agencyId, body, actor) {
 }
 
 // ---------- Sending ----------
-const smtpOn = () => !!process.env.SMTP_HOST;
+// Real email: EMAIL_PROVIDER unset keeps the earlier rule (SMTP_HOST set = real email). EMAIL_PROVIDER=smtp sends only to
+// EMAIL_ALLOW_LIST; EMAIL_PROVIDER=simulated never sends (src/notify/realSend.js).
+const real = () => require('./realSend');
+const smtpOn = () => { const mode = real().emailMode(); return mode === null ? !!process.env.SMTP_HOST : mode === 'smtp'; };
+const emailGoesOut = to => smtpOn() && (real().emailMode() === null || real().emailAllowed(to));
 // One message on one channel. dedupeKey makes every send safe to repeat: the same key is never sent twice.
 async function send(m, client = db) {
-  const status = m.channel === 'SMS' ? 'SIMULATED' : m.channel === 'EMAIL' ? (smtpOn() ? 'QUEUED' : 'OUTBOX') : 'DELIVERED';
+  const status = m.channel === 'SMS' ? 'SIMULATED' : m.channel === 'EMAIL' ? (emailGoesOut(m.recipient) ? 'QUEUED' : 'OUTBOX') : 'DELIVERED';
   const body = m.channel === 'SMS' ? smsText(m.body) : plain(m.body);
   const { rows: [row] } = await client.query(
     `INSERT INTO message (channel, type, agency_id, user_id, recipient, subject, body, item_type, item_id, link, status, attachment, dedupe_key)
@@ -86,6 +90,9 @@ async function send(m, client = db) {
       m.itemType || null, m.itemId != null ? String(m.itemId) : null, m.link || null, status, m.attachment || null,
       m.dedupeKey ? `${m.dedupeKey}:${m.channel}:${m.recipient}` : null]);
   if (row && status === 'QUEUED') deliverEmails().catch(e => console.error('email', e.message));
+  // Real phones and inboxes (SMS_PROVIDER, EMAIL_PROVIDER): a copy to a mapped real phone, or the allow-list note. Never waits.
+  if (row && m.channel === 'SMS' && client === db) real().afterSms(row);   // only once the outbox row is committed
+  if (row && m.channel === 'EMAIL' && status === 'OUTBOX' && real().emailMode() === 'smtp') real().emailGate(row).catch(e => console.error('email', e.message));
   return row || null;
 }
 
@@ -111,8 +118,10 @@ async function deliverEmails() {
         : await receiptAttachment(m.attachment);
       await transport.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to: m.recipient, subject: m.subject || 'GoPay Liberia', text: m.body, attachments });
       await db.query(`UPDATE message SET status='SENT' WHERE id=$1`, [m.id]);
+      await real().emailResult(m, true).catch(() => {});
     } catch (e) {
       await db.query(`UPDATE message SET status='FAILED', error=$2 WHERE id=$1`, [m.id, String(e.message).slice(0, 300)]);
+      await real().emailResult(m, false, String(e.message).slice(0, 300)).catch(() => {});
     }
   }
 }

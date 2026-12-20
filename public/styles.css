@@ -712,3 +712,10 @@ tr.bc-bad input, tr.bc-bad select { border-color: #f1b8b3; background: #fff8f7; 
 .dd-help { padding: 16px 20px; }
 .dd-help h2 { margin: 0 0 8px; font-size: 16px; }
 .dd-help ol { margin: 0; padding-left: 20px; line-height: 1.7; }
+
+/* Real delivery in the Notification log (SMS_PROVIDER, EMAIL_PROVIDER) */
+.real-st { display: inline-flex; flex-direction: column; gap: 2px; font-size: 12.5px; min-width: 150px; }
+.real-st b { font-weight: 700; }
+.real-st.ok b { color: #0F6B4F; } .real-st.bad b { color: #B42318; } .real-st.wait b { color: #8A5A00; }
+.real-st small { color: #5E6B78; }
+.real-st .real-err { color: #B42318; }

@@ -41,7 +41,11 @@ notify.get('/log', requireRole('ADMIN'), wrap(async (req, res) => {
   const { rows } = await db.query(`SELECT m.*, a.code AS agency_code FROM message m LEFT JOIN agency a ON a.id=m.agency_id
     ${w.length ? `WHERE ${w.join(' AND ')}` : ''} ORDER BY m.id DESC LIMIT 500`, p);
   const { rows: types } = await db.query('SELECT DISTINCT type FROM message ORDER BY type');
-  res.json({ items: rows.map(m => ({ ...view(m), agencyCode: m.agency_code })), types: types.map(t => t.type) });
+  // Real phones and inboxes (SMS_PROVIDER, EMAIL_PROVIDER): the real delivery of each message, masked. Absent while simulated.
+  const rs = require('./realSend');
+  const real = rs.realOn() ? await rs.deliveriesFor(rows.map(m => Number(m.id))) : null;
+  res.json({ items: rows.map(m => ({ ...view(m), agencyCode: m.agency_code, ...(real && real.has(Number(m.id)) ? { real: real.get(Number(m.id)) } : {}) })),
+    types: types.map(t => t.type), ...(real ? { realDelivery: { sms: rs.smsProvider(), email: rs.emailMode() || 'simulated' } } : {}) });
 }));
 
 // Which agency an item belongs to, so each agency only sees its own messages.
@@ -108,7 +112,8 @@ notify.post('/test-email', requireRole('ADMIN'), wrap(async (req, res) => {
     await new Promise(r => setTimeout(r, 500));
   }
   await audit(req.user.username, 'TEST_EMAIL_SENT', 'message', String(m.id), { realEmail: st.realEmail, status: row.status });
-  res.json({ ...st, status: row.status, error: row.status === 'FAILED' ? row.error : null,
+  const notListed = st.realEmail && row.status === 'OUTBOX';   // EMAIL_PROVIDER=smtp and the address is not on EMAIL_ALLOW_LIST
+  res.json({ ...st, status: row.status, error: row.status === 'FAILED' ? row.error : notListed ? 'This address is not on EMAIL_ALLOW_LIST, so GoPay kept the email in the outbox.' : null,
     message: st.realEmail ? null : 'Real email is off: messages go to the GoPay outbox',
     outbox: { id: Number(row.id), to: row.recipient, subject: row.subject, body: row.body, status: row.status, createdAt: row.created_at } });
 }));

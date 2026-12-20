@@ -456,3 +456,20 @@ CREATE INDEX IF NOT EXISTS audit_log_at_idx ON audit_log(at);
 CREATE INDEX IF NOT EXISTS audit_log_entity_idx ON audit_log(entity, entity_id);
 DROP TRIGGER IF EXISTS activity_log_ro ON activity_log;
 CREATE TRIGGER activity_log_ro BEFORE UPDATE OR DELETE ON activity_log FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- Real SMS and email to real phones and inboxes (SMS_PROVIDER, EMAIL_PROVIDER; unused while both are simulated).
+-- One row per real delivery attempt of an outbox message. Only a masked number or address is kept (****1234, a***@x.org).
+CREATE TABLE IF NOT EXISTS real_delivery (
+  id           BIGSERIAL PRIMARY KEY,
+  message_id   BIGINT NOT NULL,
+  channel      TEXT NOT NULL CHECK (channel IN ('SMS','EMAIL')),
+  provider     TEXT NOT NULL,                     -- android_gateway | africastalking | twilio | smtp
+  to_masked    TEXT NOT NULL,
+  status       TEXT NOT NULL,                     -- QUEUED | SENT | DELIVERED | FAILED | FALLBACK | SKIPPED_LIMIT | SKIPPED_NOT_ALLOWED
+  provider_ref TEXT,
+  error        TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS real_delivery_message ON real_delivery (message_id);
+CREATE INDEX IF NOT EXISTS real_delivery_recent ON real_delivery (channel, created_at);
