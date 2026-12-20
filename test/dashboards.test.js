@@ -7,7 +7,7 @@ const { execFileSync } = require('child_process');
 
 const DB = process.env.TEST_DATABASE_URL;
 if (!DB) { test('dashboards skipped: set TEST_DATABASE_URL', { skip: true }, () => {}); return; }
-Object.assign(process.env, { DATABASE_URL: DB, JWT_SECRET: 'dash-secret-value', DEMO_PASSWORD: 'dash-password-1', MOJALOOP_MODE: 'mock',
+Object.assign(process.env, { MOBILE_DEVICE_MODE: 'false', DATABASE_URL: DB, JWT_SECRET: 'dash-secret-value', DEMO_PASSWORD: 'dash-password-1', MOJALOOP_MODE: 'mock',
   SYNC_EXECUTION: 'true', MOCK_LATENCY_MS: '0', APP_TIMEZONE: 'Africa/Monrovia' });
 for (const k of ['DASHBOARDS_ENABLED', 'REPORTS_ENABLED', 'MANUAL_BATCH_ENABLED']) delete process.env[k];
 

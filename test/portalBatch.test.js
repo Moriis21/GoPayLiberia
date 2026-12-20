@@ -6,7 +6,7 @@ const { execFileSync } = require('child_process');
 
 const DB = process.env.TEST_DATABASE_URL;
 if (!DB) { test('portal batch skipped: set TEST_DATABASE_URL', { skip: true }, () => {}); return; }
-Object.assign(process.env, { DATABASE_URL: DB, JWT_SECRET: 'portal-secret', DEMO_PASSWORD: 'portal-password-1', MOJALOOP_MODE: 'mock',
+Object.assign(process.env, { MOBILE_DEVICE_MODE: 'false', DATABASE_URL: DB, JWT_SECRET: 'portal-secret', DEMO_PASSWORD: 'portal-password-1', MOJALOOP_MODE: 'mock',
   SYNC_EXECUTION: 'true', MOCK_LATENCY_MS: '0', MANUAL_BATCH_ENABLED: 'false' });
 
 const request = require('supertest');

@@ -52,8 +52,10 @@ function addTags(html, app, q) {
     `<link rel="stylesheet" href="/device.css">`,
     pwa() ? `<link rel="manifest" href="/pwa/${app}.webmanifest${qs ? `?${qs}` : ''}">` : '',
     pwa() ? `<meta name="theme-color" content="${a.color}">` : '',
-    pwa() ? `<link rel="apple-touch-icon" href="/pwa/${a.icon}-192.png">` : '',
+    pwa() ? `<link rel="apple-touch-icon" sizes="180x180" href="/pwa/${a.icon}-apple-180.png">` : '',
+    pwa() ? `<link rel="icon" type="image/png" sizes="192x192" href="/pwa/${a.icon}-192.png">` : '',
     pwa() ? '<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">' : '',
+    pwa() ? '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">' : '',
     pwa() ? `<meta name="apple-mobile-web-app-title" content="${a.short}">` : '',
     `<script src="/device.js" data-app="${app}" data-device="${deviceMode() ? 1 : 0}" data-pwa="${pwa() ? 1 : 0}" defer></script>`,
   ].filter(Boolean).join('\n  ');
@@ -75,8 +77,9 @@ pwaFiles.get('/pwa/:app.webmanifest', (req, res, next) => {
     id: `/${a.file}`, name: a.name, short_name: a.short, description: 'GoPay Liberia demo: pay government bills from a phone',
     start_url: startUrl(req.params.app, req.query), scope: '/', display: 'standalone', orientation: 'portrait',
     background_color: a.bg, theme_color: a.color,
-    icons: [{ src: `/pwa/${a.icon}-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: `/pwa/${a.icon}-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+    // Every size the phones ask for; Android builds its splash screen from the name, background colour and the 512 icon.
+    icons: [...[48, 72, 96, 128, 144, 152, 192, 256, 384, 512].map(n => ({ src: `/pwa/${a.icon}-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })),
+      { src: `/pwa/${a.icon}-maskable-192.png`, sizes: '192x192', type: 'image/png', purpose: 'maskable' },
       { src: `/pwa/${a.icon}-maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
   }, null, 2));
 });
@@ -95,7 +98,7 @@ pwaFiles.get('/sw.js', (req, res, next) => {
 
 // ---------- Settings the pages read ----------
 const api = express.Router();
-api.get('/config', (_req, res) => res.set('Cache-Control', 'no-cache').json({ device: deviceMode(), pwa: pwa() }));
+api.get('/config', (_req, res) => res.set('Cache-Control', 'no-cache').json({ device: deviceMode(), pwa: pwa(), ...(require('../mobile').on() ? { live: true } : {}) }));
 
 // ---------- Demo devices (DEMO_DEVICES_ENABLED, administrators) ----------
 // A QR code per phone page, with the demo number and email filled in, on the public address (PUBLIC_BASE_URL).
@@ -116,8 +119,23 @@ api.get('/demo-links', requireRole('ADMIN'), wrap(async (req, res) => {
     { kind: 'wallet', title: 'Sapo Wallet', note: 'The citizen wallet on its own', url: `${base}/citizen.html?${q({ msisdn })}` },
   ];
   for (const l of links) l.qr = await QRCode.toDataURL(l.url, { margin: 1, width: 360, errorCorrectionLevel: 'M' });
+  // MOBILE_DEVICE_MODE: a large code per demo phone number, for the smartphone and the basic phone, and one for USSD
+  // (the USSD phone asks for its number once and remembers it).
+  let phones = null;
+  const mobile = require('../mobile');
+  if (mobile.on()) {
+    const qr = url => QRCode.toDataURL(url, { margin: 1, width: 520, errorCorrectionLevel: 'M' });
+    phones = { numbers: [], ussd: null };
+    for (const p of mobile.DEMO_PHONES.filter(x => sims.includes(x.msisdn))) {
+      const smart = `${base}/phone.html?${q({ msisdn: p.msisdn, email, mode: 'smart' })}`;
+      const basicUrl = `${base}/phone.html?${q({ msisdn: p.msisdn, email, mode: 'basic' })}`;
+      phones.numbers.push({ msisdn: p.msisdn, name: p.name, smart: { url: smart, qr: await qr(smart) }, basic: { url: basicUrl, qr: await qr(basicUrl) } });
+    }
+    const ussdUrl = `${base}/ussd.html`;
+    phones.ussd = { url: ussdUrl, qr: await qr(ussdUrl) };
+  }
   res.set('Cache-Control', 'no-store').json({ base, local, https: /^https:/i.test(base), msisdn, email,
-    sims: sims.map(s => ({ msisdn: s, realPhone: real.has(s) })), deviceMode: deviceMode(), pwa: pwa(), links });
+    sims: sims.map(s => ({ msisdn: s, realPhone: real.has(s) })), deviceMode: deviceMode(), pwa: pwa(), links, ...(phones ? { phones } : {}) });
 }));
 
 module.exports = { pages, pwaFiles, api, deviceMode, pwa, demoDevices, APPS, startUrl };

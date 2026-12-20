@@ -19,12 +19,14 @@ async function demoSims() {
 }
 
 // At most 40 inbox calls a minute from one address (the phone polls every 5 seconds).
-const LIMIT = 40, WINDOW_MS = 60 * 1000;
+// MOBILE_DEVICE_MODE: 120, as several real phones can reach the app through one tunnel address.
+const WINDOW_MS = 60 * 1000;
+const limitNow = () => (require('../mobile').on() ? 120 : 40);
 const seen = new Map();
 function limited(req, _res, next) {
   const k = req.ip || 'unknown', now = Date.now();
   const list = (seen.get(k) || []).filter(t => now - t < WINDOW_MS);
-  if (list.length >= LIMIT) return next(new HttpError(429, 'Too many requests. Try again in a minute.'));
+  if (list.length >= limitNow()) return next(new HttpError(429, 'Too many requests. Try again in a minute.'));
   list.push(now); seen.set(k, list);
   if (seen.size > 10000) seen.clear();
   next();

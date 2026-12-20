@@ -21,6 +21,8 @@ function env(extra = {}) {
     PHONE_SIMULATOR_ENABLED: 'true', OFFICIAL_RECEIPTS_ENABLED: 'true', RECEIPT_VERIFY_ENABLED: 'true', PUBLIC_BASE_URL: BASE, ...extra };
   for (const k of ['SMTP_HOST', 'USSD_SHORT_CODE', 'SMS_PROVIDER', 'EMAIL_PROVIDER', 'USSD_PROVIDER', 'PHYSICAL_DEVICE_MAP', 'DEVICE_MODE_ENABLED', 'PWA_ENABLED', 'DEMO_DEVICES_ENABLED'])
     if (!(k in extra)) delete e[k];
+  // MOBILE_DEVICE_MODE is on unless false: the older tests check the earlier behaviour, test/browser/mobile.browser.js turns it on.
+  e.MOBILE_DEVICE_MODE = extra.MOBILE_DEVICE_MODE || 'false';
   return e;
 }
 

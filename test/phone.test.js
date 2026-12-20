@@ -29,7 +29,7 @@ test('phone helpers: tappable Pay now links and USSD codes, wallet address, new-
 const DB = process.env.TEST_DATABASE_URL;
 if (!DB) { test('phone skipped: set TEST_DATABASE_URL', { skip: true }, () => {}); return; }
 const PIN = String(crypto.randomInt(1000, 10000));   // made up for this run only
-Object.assign(process.env, { DATABASE_URL: DB, JWT_SECRET: 'phone-secret', DEMO_PASSWORD: 'phone-password-1', MOJALOOP_MODE: 'mock',
+Object.assign(process.env, { MOBILE_DEVICE_MODE: 'false', DATABASE_URL: DB, JWT_SECRET: 'phone-secret', DEMO_PASSWORD: 'phone-password-1', MOJALOOP_MODE: 'mock',
   SYNC_EXECUTION: 'true', MOCK_LATENCY_MS: '0', USSD_ENABLED: 'true', USSD_DEMO_PIN: PIN, PAY_CODES_ENABLED: 'true', PHONE_SIMULATOR_ENABLED: 'true',
   PUBLIC_BASE_URL: 'https://pay.example.gov.lr' });
 delete process.env.SMTP_HOST;

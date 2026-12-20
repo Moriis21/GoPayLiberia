@@ -70,7 +70,36 @@
     document.addEventListener('change', e => { if (e.target.closest && e.target.closest('.pz-top')) toggle(false); });
     document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.pz-mode button')) setTimeout(() => toggle(false), 50); });
   }
-  if (device && (app === 'ussd' || app === 'phone')) keyboardHelper();
+  if (device && (app === 'ussd' || app === 'phone')) { keyboardHelper(); touchKeys(); }
+
+  // The keypad's text mode is on when its ABC or 123 sign shows on the screen.
+  const textMode = () => { const m = document.querySelector('#mode, .pb-mode'); return !!m && !m.hidden && m.offsetParent !== null; };
+  const sendKey = key => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+  // Number keys act the moment the finger touches them, as on a real keypad (the click that follows is not counted again).
+  // Hold 0 in a text mode for +. C (hold: delete all) and the red key (hold: power) keep their own hold.
+  function touchKeys() {
+    const KEYS = '.pb-keys .pb-k, #pad .u-key';
+    let fired = null, holdT = null;
+    document.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' || !e.isPrimary) return;
+      const b = e.target.closest && e.target.closest(KEYS);
+      fired = null;
+      if (!b || b.disabled) return;
+      fired = b;
+      b.classList.add('gp-down');
+      b.click();
+      const k = (b.querySelector('b') || b).textContent.trim();
+      clearTimeout(holdT);
+      if (k === '0') holdT = setTimeout(() => { if (textMode()) { sendKey('Backspace'); sendKey('+'); buzz(20); } }, 650);
+    }, true);
+    const up = () => { clearTimeout(holdT); document.querySelectorAll('.gp-down').forEach(x => x.classList.remove('gp-down')); };
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, up, true));
+    document.addEventListener('click', e => {
+      if (!fired || !e.isTrusted || !(e.target === fired || fired.contains(e.target))) return;
+      e.stopImmediatePropagation(); e.preventDefault(); fired = null;
+    }, true);
+  }
 
   // The keypad's text mode (a reference with letters) shows a "Keyboard" button: the phone's own keyboard then types into
   // the same field, through the page's own key handling (as a laptop keyboard does).
@@ -121,8 +150,9 @@
   chip.append(text, yes, no);
   document.body.appendChild(chip);
   const NOT_NOW = `gopay.install.${app}`;
-  const dismissed = () => { try { return sessionStorage.getItem(NOT_NOW) === '1'; } catch { return false; } };
-  no.addEventListener('click', () => { chip.hidden = true; try { sessionStorage.setItem(NOT_NOW, '1'); } catch { /* blocked */ } });
+  // Shown on the first visit; once closed it stays closed on this phone.
+  const dismissed = () => { try { return localStorage.getItem(NOT_NOW) === '1'; } catch { return false; } };
+  no.addEventListener('click', () => { chip.hidden = true; try { localStorage.setItem(NOT_NOW, '1'); } catch { /* blocked */ } });
   let prompt = null;
   addEventListener('beforeinstallprompt', e => {
     e.preventDefault(); prompt = e;
@@ -138,6 +168,12 @@
     prompt = null;
   });
   addEventListener('appinstalled', () => { chip.hidden = true; });
+  // A hint, not a wall: it sits at the top (the tabs and keypad are at the bottom), goes after 12 seconds, and steps aside
+  // at the first tap anywhere else. Closing it with X keeps it closed on this phone.
+  let auto = null;
+  const show = () => { clearTimeout(auto); auto = setTimeout(() => { chip.hidden = true; }, 12000); };
+  new MutationObserver(() => { if (!chip.hidden) show(); }).observe(chip, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('pointerdown', e => { if (!chip.hidden && !chip.contains(e.target)) chip.hidden = true; }, true);
   // iPhone and iPad: Safari has no install prompt; the Share menu does it.
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios && !dismissed()) {

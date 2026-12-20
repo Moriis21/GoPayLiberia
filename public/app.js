@@ -43,6 +43,24 @@ async function boot() {
   window.onhashchange = route;
   if (!location.hash || location.hash === '#/') location.hash = homeHash();
   route();
+  if (S.features.live && window.GoPayLive && !S.live) S.live = window.GoPayLive.connect('/api/live/portal', { change: liveChange });
+}
+
+// Live (MOBILE_DEVICE_MODE): when a bill, payment, batch or message changes, the page on screen is read again quietly
+// (no loading screen, same scroll). Never while someone is typing in a field or the page is hidden.
+const LIVE_VIEWS = /^\/(p2g\/(dashboard|references|distribution|reports|reference\/[A-Za-z0-9-]+)|notifications|batches|approvals|batch\/\d+|issues|issue\/\d+|dashboard|settlement|hub)$/;
+let liveTimer = null;
+function liveChange() {
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => {
+    if (document.visibilityState !== 'visible' || !LIVE_VIEWS.test(location.hash.slice(1))) return;
+    const a = document.activeElement;
+    if (a && a.closest && a.closest('main') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (document.querySelector('main [data-live="off"]')) return;
+    const y = scrollY;
+    route('quiet');
+    requestAnimationFrame(() => scrollTo(0, y));
+  }, 300);
 }
 
 // Static line icons (fixed markup, never user data).
@@ -243,7 +261,7 @@ function setCollapsed(on) {
 const loading = text => h('div', { class: 'state' }, lucide('loader', 'spin'), h('p', {}, text || 'Loading…'));
 const emptyState = (title, text) => h('div', { class: 'state' }, lucide('inbox'), h('b', {}, title), text ? h('p', {}, text) : null);
 
-function route() {
+function route(how) {
   clearInterval(S.timer);
   const hash = location.hash.slice(1);
   const views = [
@@ -257,7 +275,7 @@ function route() {
   ];
   for (const [re, fn] of views) {
     const m = re.exec(hash);
-    if (m) { shell(loading()); guard(() => fn(m), mainEl()); return; }
+    if (m) { if (how !== 'quiet') shell(loading()); guard(() => fn(m), mainEl()); return; }
   }
   location.hash = homeHash();
 }

@@ -64,7 +64,7 @@ function buildApp() {
   app.get('/api/features', auth.requireRole(), (_req, res) => res.json({ manualBatch: flag('MANUAL_BATCH_ENABLED'),
     dashboards: flag('DASHBOARDS_ENABLED'), reports: flag('REPORTS_ENABLED'),
     ...(flag('PAGE_DASHBOARDS_ENABLED') ? { pageDashboards: true } : {}), ...(flag('AUDIT_LOG_UI_ENABLED') ? { auditLog: true } : {}),
-    ...(flag('DEMO_DEVICES_ENABLED') ? { demoDevices: true } : {}), ...(require('./ussd/aggregator').on() ? { ussdCallbackTest: true } : {}) }));
+    ...(flag('DEMO_DEVICES_ENABLED') ? { demoDevices: true } : {}), ...(require('./ussd/aggregator').on() ? { ussdCallbackTest: true } : {}), ...(require('./mobile').on() ? { live: true } : {}) }));
   app.use('/api/audit-log', require('./activity/routes').api);              // "Audit log" page (AUDIT_LOG_UI_ENABLED)
   app.use('/api/page-dashboards', require('./dashboards/pages').router);    // dashboard strip on each main page (PAGE_DASHBOARDS_ENABLED)
   app.use('/api/g2p/portal-batches', require('./g2p/portalBatch').router);
@@ -100,6 +100,7 @@ function buildApp() {
   // tags on the phone pages, the install files, and the administrator's Demo devices links.
   const devices = require('./devices/routes');
   app.use('/api/device', devices.api);
+  app.use('/api/live', require('./live/routes').router);   // live updates for real phones and the portal (MOBILE_DEVICE_MODE)
   app.use(devices.pwaFiles);
   app.use(devices.pages);
 

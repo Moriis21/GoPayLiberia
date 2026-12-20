@@ -158,7 +158,7 @@ test('install: the service worker never answers for the API or receipts, and the
   await page.reload();
   await page.locator('.pz-home').waitFor();
   assert.equal(await page.evaluate(() => !!navigator.serviceWorker.controller), true, 'controlled after reload');
-  const names = await page.evaluate(async () => { const c = await caches.open('gopay-phones-v1'); return (await c.keys()).map(r => new URL(r.url).pathname); });
+  const names = await page.evaluate(async () => { const c = await caches.open('gopay-phones-v2'); return (await c.keys()).map(r => new URL(r.url).pathname); });
   assert.ok(names.includes('/phone.js'));
   assert.ok(!names.some(n => /^\/(api|r|p)\//.test(n)), names.join(','));
   assert.deepEqual(errors, []);

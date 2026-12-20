@@ -199,5 +199,16 @@
     }
     if (!cfg.enabled) { $('off').hidden = false; render('USSD is\nswitched off', { input: false }); return; }
     idle();
+    // Live (MOBILE_DEVICE_MODE): this phone remembers its number, and shows as connected on the Demo devices page.
+    const d = window.GoPayLive ? await api('GET', '/api/device/config') : null;
+    if (d && d.status === 200 && d.body && d.body.live) {
+      const KEEP = 'gopay.ussd.sim';
+      let kept = null; try { kept = localStorage.getItem(KEEP); } catch { /* blocked */ }
+      if (!want && kept && [...$('sim').options].some(o => o.value === kept)) { $('sim').value = kept; statusBar(); }
+      const live = window.GoPayLive.connect(() => `/api/live/phone?${new URLSearchParams({ msisdn: msisdn(), kind: 'ussd' })}`, {});
+      const keep = () => { try { localStorage.setItem(KEEP, msisdn()); } catch { /* blocked */ } };
+      keep();
+      $('sim').addEventListener('change', () => { keep(); live.reconnect(); });
+    }
   })();
 })();

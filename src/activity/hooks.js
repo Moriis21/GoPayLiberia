@@ -117,7 +117,8 @@ function paymentWatch(req, res, next) {
   const base = { actor: 'citizen', role: 'CITIZEN', entity: 'payment', entityId: ref || '(none)', channel: channelOf(req), ip: ipOf(req) };
   const t0 = Date.now();
   if (req.path === '/lookup') {
-    capture(res, (status, body) => record({ ...base, action: 'BILL_LOOKUP', category: 'payment', result: status < 300 && body && body.ok !== false ? 'success' : 'failed',
+    // Timed by the app's clock when the citizen asked, like the other payment steps (the database clock can differ a little).
+    capture(res, (status, body) => record({ ...base, at: new Date(t0), action: 'BILL_LOOKUP', category: 'payment', result: status < 300 && body && body.ok !== false ? 'success' : 'failed',
       reason: status < 300 ? null : errorOf(body) || (body && body.errorCode) || `HTTP ${status}`,
       details: { step: 'Find my bill (discovery)', payer, alias: b.alias || null, taxpayer: body && body.taxpayerName, amountDue: body && body.amountDue,
         currency: body && body.currency, errorCode: body && (body.errorCode || body.appCode) } }));

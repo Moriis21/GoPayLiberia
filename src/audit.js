@@ -7,6 +7,7 @@ async function audit(actor, action, entity, entityId, details, client) {
     'INSERT INTO audit_log (actor, action, entity, entity_id, details) VALUES ($1,$2,$3,$4,$5)',
     [actor, action, entity, String(entityId), details ? JSON.stringify(details) : null]
   );
+  require('./live/bus').signal('audit', { action, entity });   // live updates (MOBILE_DEVICE_MODE): only a signal, never waits
 }
 
 module.exports = { audit };

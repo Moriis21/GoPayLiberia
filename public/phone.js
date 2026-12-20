@@ -306,8 +306,16 @@
     bannerEl.classList.remove('in'); void bannerEl.offsetWidth; bannerEl.classList.add('in');
     clearTimeout(banner.t); banner.t = setTimeout(() => { bannerEl.hidden = true; }, 8000);
   }
-  async function poll() {
+  // One check at a time: a check asked for while one runs follows it, so a message is never announced twice.
+  let polling = null, again = false;
+  function poll() {
+    if (polling) { again = true; return polling; }
+    polling = pollNow().catch(() => {}).finally(() => { polling = null; if (again) { again = false; poll(); } });
+    return polling;
+  }
+  async function pollNow() {
     if (!S.msisdn) return;
+    S.lastPoll = Date.now();
     const q = new URLSearchParams({ msisdn: S.msisdn, ...(S.email ? { email: S.email } : {}) });
     const r = await api('GET', `/api/phone/inbox?${q}`);
     if (r.status !== 200) return;
@@ -465,7 +473,7 @@
       else if (S.net && /^[A-Za-z\-/.@_+,:?]$/.test(e.key) && E.kind === 'text' && !['done', 'sms', 'busy'].includes(mode)) { E.typeChar(e.key); paint(); }
       else if (!S.net && /^[0-9*#A-Za-z-]$/.test(e.key)) key(e.key.toUpperCase());
     }
-    return { build, alert, onKey, statusBar, idle: () => { if (lcd) idle(); }, time: () => { const t = document.querySelector('.pb-time'); if (t) t.textContent = clock(); if (mode === 'idle' && !typed && lcd) idle(); } };
+    return { build, alert, onKey, statusBar, idle: () => { if (lcd) idle(); }, away: () => !!lcd && mode !== 'idle', back: () => { if (mode === 'ussd' && !(S.net && (E.symbolsOpen || E.text))) return end(); return goBack(); }, time: () => { const t = document.querySelector('.pb-time'); if (t) t.textContent = clock(); if (mode === 'idle' && !typed && lcd) idle(); } };
   })();
   document.addEventListener('keydown', e => basic.onKey(e));
 
@@ -564,6 +572,38 @@
     if (e.target.closest('.pz-ussd')) return;   // the USSD dialog handles its own Escape
     goBack();
   });
+  // Real phone (device mode): the phone's own Back button and back gesture go back inside the app, not out of the page.
+  // An app, a dialog or a basic phone menu adds one step to the browser history; Back takes it off and goes back a screen.
+  function phoneHistory() {
+    if (!(window.GoPayDevice && window.GoPayDevice.device)) return;
+    let skip = false;
+    const inApp = () => (S.mode === 'smart'
+      ? S.app !== 'home' || !!(screenEl && screenEl.querySelector('.pz-full, .pz-ussd-wrap:not([hidden])'))
+      : basic.away());
+    const sync = () => {
+      const marked = !!(history.state && history.state.gpIn);
+      if (inApp() && !marked) history.pushState({ gpIn: true }, '');
+      else if (!inApp() && marked) { skip = true; history.back(); }
+    };
+    addEventListener('popstate', () => {
+      if (skip) { skip = false; return; }
+      if (S.mode === 'smart') goBack(); else basic.back();
+      setTimeout(sync, 0);
+    });
+    let t = null;
+    new MutationObserver(() => { clearTimeout(t); t = setTimeout(sync, 30); }).observe($('device'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    // Swipe up from the bottom edge of the smartphone: home, as on a real phone.
+    let start = null;
+    $('device').addEventListener('touchstart', e => {
+      const t0 = e.touches[0];
+      start = S.mode === 'smart' && t0 && t0.clientY > innerHeight - 36 ? { y: t0.clientY, at: Date.now() } : null;
+    }, { passive: true });
+    $('device').addEventListener('touchend', e => {
+      const t1 = e.changedTouches[0];
+      if (start && t1 && start.y - t1.clientY > 60 && Date.now() - start.at < 800 && (!power || power.state === 'on')) { hangupIfOpen(); home(); }
+      start = null;
+    }, { passive: true });
+  }
   window.gopayPhoneTest = { power: () => power && power.state, goBack, home: () => home(), app: () => S.app, powerOff: () => powerOff(), boot: () => boot(), lock: () => lockScreen(true) };
 
   // ---------- Top bar ----------
@@ -580,6 +620,7 @@
     if (power) power.reset();
     frame();
     poll();
+    if (S.live) S.live.reconnect();   // live updates for the new number
   }
 
   async function startPage() {
@@ -614,9 +655,22 @@
     // On a real phone the simulated screen fills the space under the top bar.
     const fit = () => document.documentElement.style.setProperty('--pz-top', `${Math.ceil(document.querySelector('.pz-top').getBoundingClientRect().height)}px`);
     fit(); addEventListener('resize', fit);
-    setInterval(poll, POLL_MS);
+    startChecking();
+    phoneHistory();
     setInterval(() => { if (timeEl) timeEl.textContent = clock(); basic.time(); }, 20000);
     if (S.net) setInterval(() => { if (S.mode === 'smart') smartStatus(); else basic.statusBar(); }, 4000);   // the signal flickers between 3 and 4 bars
+  }
+  // New messages. Live (MOBILE_DEVICE_MODE): they arrive over the live connection within a second; the page checks every
+  // 3 seconds only while that connection is down, and every 30 seconds as a safety net. Otherwise: every 5 seconds, as before.
+  async function startChecking() {
+    const d = window.GoPayLive ? await api('GET', '/api/device/config') : null;
+    if (!(d && d.status === 200 && d.body && d.body.live)) { setInterval(poll, POLL_MS); return; }
+    S.live = window.GoPayLive.connect(() => `/api/live/phone?${new URLSearchParams({ msisdn: S.msisdn || '', kind: S.mode })}`, {
+      inbox: () => poll(),
+      flow: () => document.dispatchEvent(new Event('gopay-flow')),
+      up: () => poll(),   // also after a dropped connection: everything that arrived meanwhile is fetched and announced
+    });
+    setInterval(() => { if (Date.now() - (S.lastPoll || 0) >= (S.live.up ? 30000 : 3000)) poll(); }, 1000);
   }
   startPage();
 })();

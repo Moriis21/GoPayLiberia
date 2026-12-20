@@ -90,6 +90,7 @@ async function send(m, client = db) {
       m.itemType || null, m.itemId != null ? String(m.itemId) : null, m.link || null, status, m.attachment || null,
       m.dedupeKey ? `${m.dedupeKey}:${m.channel}:${m.recipient}` : null]);
   if (row && status === 'QUEUED') deliverEmails().catch(e => console.error('email', e.message));
+  if (row) require('../live/bus').signal('message', { id: Number(row.id), channel: row.channel, recipient: row.recipient });   // live phones (MOBILE_DEVICE_MODE)
   // Real phones and inboxes (SMS_PROVIDER, EMAIL_PROVIDER): a copy to a mapped real phone, or the allow-list note. Never waits.
   if (row && m.channel === 'SMS' && client === db) real().afterSms(row);   // only once the outbox row is committed
   if (row && m.channel === 'EMAIL' && status === 'OUTBOX' && real().emailMode() === 'smtp') real().emailGate(row).catch(e => console.error('email', e.message));

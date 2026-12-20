@@ -9,7 +9,7 @@ const DB = process.env.TEST_DATABASE_URL;
 if (!DB) { test('audit log skipped: set TEST_DATABASE_URL', { skip: true }, () => {}); return; }
 const SECRET = 'audit-jwt-secret-value';
 const PASSWORD = 'audit-password-1';
-Object.assign(process.env, { DATABASE_URL: DB, JWT_SECRET: SECRET, DEMO_PASSWORD: PASSWORD, MOJALOOP_MODE: 'mock',
+Object.assign(process.env, { MOBILE_DEVICE_MODE: 'false', DATABASE_URL: DB, JWT_SECRET: SECRET, DEMO_PASSWORD: PASSWORD, MOJALOOP_MODE: 'mock',
   SYNC_EXECUTION: 'true', MOCK_LATENCY_MS: '0', APP_TIMEZONE: 'Africa/Monrovia' });
 const FLAGS = ['PAGE_DASHBOARDS_ENABLED', 'AUDIT_LOG_UI_ENABLED', 'DASHBOARDS_ENABLED', 'REPORTS_ENABLED', 'MANUAL_BATCH_ENABLED'];
 for (const k of FLAGS) delete process.env[k];
@@ -98,6 +98,9 @@ test('every sign-in type is recorded, with the reason for a failure', async () =
 test('a payment shows its whole story in order; a failed payment is recorded with its reason', async () => {
   on();
   const ref = await issueBill('2.50');
+  // Bill issued is timed by the database clock, the citizen's steps by the app clock (about 1 ms apart here). A citizen looks
+  // a bill up seconds or days later; a short pause keeps the two clocks from meeting in the same millisecond.
+  await new Promise(r => setTimeout(r, 25));
   ok(await request(app).post('/api/citizen/lookup').set('Referer', 'http://localhost/ussd.html').send({ alias: 'LRA-DOM', reference: ref, msisdn: '231555000001' }));
   const p = ok(await pay(ref, '2.50', 'http://localhost/ussd.html'));
   const t = ok(await U.admin.get(`/api/audit-log/timeline/bill/${ref}`));
@@ -106,7 +109,7 @@ test('a payment shows its whole story in order; a failed payment is recorded wit
   for (const s of ['Bill issued', 'Find my bill (lookup)', 'Amount checked', 'Citizen confirms', 'Transfer started', 'Bill credited and split recorded', 'Payment COMMITTED', 'Receipt issued'])
     assert.ok(at(s) >= 0, `${s} missing from ${titles.join(', ')}`);
   assert.ok(at('Bill issued') < at('Find my bill (lookup)') && at('Find my bill (lookup)') < at('Amount checked') && at('Amount checked') < at('Citizen confirms')
-    && at('Citizen confirms') < at('Transfer started') && at('Transfer started') < at('Payment COMMITTED'));
+    && at('Citizen confirms') < at('Transfer started') && at('Transfer started') < at('Payment COMMITTED'), `order: ${titles.join(' | ')}`);
   const steps = await rows('entity_id = $1', [ref]);
   assert.ok(steps.every(x => x.channel === 'USSD'));
   assert.equal(steps.find(x => x.action === 'PAYMENT_COMMITTED').details.transferId, p.transferId);

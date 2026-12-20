@@ -1,6 +1,7 @@
 // Draws the install icons in public/pwa (PWA_ENABLED) from the SVG shapes below, with Playwright:
 //   node scripts/make-pwa-icons.js
-// Each app gets a rounded 192 and 512 icon and a full-bleed 512 "maskable" icon (the shape stays inside the safe circle).
+// Each app gets rounded icons from 48 to 512 px, full-bleed "maskable" icons (the shape stays inside the safe circle) at 192
+// and 512, and a square 180 px icon for the iPhone home screen (iOS rounds the corners itself).
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -17,10 +18,10 @@ const ICONS = {
     + [0, 1, 2, 3].flatMap(r => [0, 1, 2].map(c => `<circle cx="${16 + c * 4}" cy="${20.5 + r * 3.6}" r="1.15" fill="#fff"/>`)).join('') },
 };
 
-function svg({ bg, glyph }, size, maskable) {
-  const scale = maskable ? 0.62 : 0.8;   // maskable: the glyph stays inside the central safe circle
+function svg({ bg, glyph }, size, maskable, apple) {
+  const scale = maskable ? 0.62 : apple ? 0.72 : 0.8;   // maskable: the glyph stays inside the central safe circle
   const off = (40 - 40 * scale) / 2;
-  const rx = maskable ? 0 : 9;
+  const rx = maskable || apple ? 0 : 9;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="${size}" height="${size}">`
     + `<rect width="40" height="40" rx="${rx}" fill="${bg}"/><g transform="translate(${off} ${off}) scale(${scale})">${glyph}</g></svg>`;
 }
@@ -30,9 +31,11 @@ function svg({ bg, glyph }, size, maskable) {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   for (const [name, icon] of Object.entries(ICONS)) {
-    for (const [file, size, maskable] of [[`${name}-192.png`, 192, false], [`${name}-512.png`, 512, false], [`${name}-maskable-512.png`, 512, true]]) {
+    const files = [48, 72, 96, 128, 144, 152, 192, 256, 384, 512].map(n => [`${name}-${n}.png`, n, false, false])
+      .concat([[`${name}-maskable-192.png`, 192, true, false], [`${name}-maskable-512.png`, 512, true, false], [`${name}-apple-180.png`, 180, false, true]]);
+    for (const [file, size, maskable, apple] of files) {
       await page.setViewportSize({ width: size, height: size });
-      await page.setContent(`<html><body style="margin:0;background:transparent">${svg(icon, size, maskable)}</body></html>`);
+      await page.setContent(`<html><body style="margin:0;background:transparent">${svg(icon, size, maskable, apple)}</body></html>`);
       await page.locator('svg').screenshot({ path: path.join(OUT, file), omitBackground: true });
       console.log('made', file);
     }

@@ -68,6 +68,8 @@
     set(wide() && saved !== 'off', false);
     // A new SIM starts a new view; a width change keeps the choice.
     $('sim').addEventListener('change', () => { if (on) { last = null; poll(); } });
+    // Live (MOBILE_DEVICE_MODE): the phone page passes on "a payment moved", and the panel reads it at once.
+    document.addEventListener('gopay-flow', () => { if (on) poll(); });
     addEventListener('resize', () => { document.body.classList.toggle('pf-open', on && !wide()); btn.textContent = wide() ? (on ? 'Hide how it works' : 'Show how it works') : 'How it works'; });
   }).catch(() => {});
 })();

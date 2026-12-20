@@ -738,3 +738,14 @@ tr.bc-bad input, tr.bc-bad select { border-color: #f1b8b3; background: #fff8f7; 
 
 .uc-btns .btn, .dd-card .btn { display: inline-flex; align-items: center; gap: 6px; }
 .uc-btns .btn svg, .dd-card .btn svg { width: 16px; height: 16px; }
+
+/* Demo devices in mobile device mode: large codes, connected dots */
+.dd-h { margin: 22px 0 10px; font-size: 18px; }
+.dd-grid.dd-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dd-big img { width: 260px; height: 260px; }
+.dd-dot { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #5E6B78; margin: 6px 0; }
+.dd-dot i { width: 11px; height: 11px; border-radius: 50%; background: #B8C1CC; }
+.dd-dot[data-on="true"] { color: #0F6B4F; }
+.dd-dot[data-on="true"] i { background: #12A150; box-shadow: 0 0 0 4px rgba(18, 161, 80, .18); }
+@media (max-width: 1100px) { .dd-grid.dd-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .dd-grid.dd-3 { grid-template-columns: 1fr; } }
