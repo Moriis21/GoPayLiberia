@@ -110,7 +110,10 @@
   }
 
   // ---------- Messages ----------
+  // Opening a message app puts the new-message banner away, so it never covers the app's Back arrow and title.
+  const dismissBanner = () => { if (bannerEl) bannerEl.hidden = true; };
   function messages() {
+    dismissBanner();
     const sms = S.messages.filter(m => m.channel === 'SMS');
     const bySender = new Map();
     for (const m of sms) { if (!bySender.has(m.sender)) bySender.set(m.sender, []); bySender.get(m.sender).push(m); }
@@ -125,6 +128,8 @@
     })) : h('p', { class: 'pz-empty' }, 'No messages yet.'));
   }
   function thread(who) {
+    dismissBanner();
+    S.thread = who;
     const list = S.messages.filter(m => m.channel === 'SMS' && m.sender === who).slice().reverse();
     markRead(list.map(m => m.id));
     open('thread', bar(who, messages), h('div', { class: 'pz-thread' }, list.map(m =>
@@ -134,6 +139,7 @@
 
   // ---------- Email ----------
   function inbox() {
+    dismissBanner();
     const mail = S.messages.filter(m => m.channel === 'EMAIL');
     const r = readSet();
     open('email', bar('Inbox', home), !S.email ? h('p', { class: 'pz-empty' }, 'Type the citizen\'s email above the phone to receive bill emails here.')
@@ -144,6 +150,7 @@
         : h('p', { class: 'pz-empty' }, `No email for ${S.email} yet.`));
   }
   function email(m) {
+    dismissBanner();
     markRead([m.id]);
     const lines = m.body.split('\n');
     const ref = (lines.find(l => /^Reference: /.test(l)) || '').slice(11);
@@ -318,6 +325,7 @@
     if (S.mode === 'smart') {
       if (S.app === 'home') home();
       else if (S.app === 'messages' && fresh.some(m => m.channel === 'SMS')) messages();
+      else if (S.app === 'thread' && fresh.some(m => m.channel === 'SMS' && m.sender === S.thread)) thread(S.thread);   // an open conversation shows a new SMS at once
       else if (S.app === 'email' && fresh.some(m => m.channel === 'EMAIL')) inbox();
     } else basic.alert();
   }
@@ -450,6 +458,7 @@
       if (S.realism && power.state === 'off') return;   // a phone that is off does nothing
       if (S.net && E.symbolsOpen && /^Arrow(Down|Right|Up|Left)$/.test(e.key)) { e.preventDefault(); E.moveSymbol(/Down|Right/.test(e.key) ? 1 : -1); return paint(); }
       if (e.key === 'Enter') { e.preventDefault(); send(); } else if (e.key === 'Escape') end(); else if (e.key === 'Backspace') clear();
+      else if (S.net && /^[0-9]$/.test(e.key) && E.kind === 'text' && !E.symbolsOpen && !['done', 'sms', 'busy'].includes(mode)) { E.typeChar(e.key); paint(); }   // a real keyboard's digit stays a digit
       else if (S.net && /^[0-9*#]$/.test(e.key)) key(e.key);
       else if (S.net && /^[A-Za-z\-/.@_+,:?]$/.test(e.key) && E.kind === 'text' && !['done', 'sms', 'busy'].includes(mode)) { E.typeChar(e.key); paint(); }
       else if (!S.net && /^[0-9*#A-Za-z-]$/.test(e.key)) key(e.key.toUpperCase());

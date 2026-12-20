@@ -161,6 +161,8 @@
       E.moveSymbol(e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1); paint(); e.preventDefault(); return;
     }
     if (net) {
+      // A digit typed on a real keyboard (laptop or the phone's own) in the reference field is that digit, not a multi-tap letter.
+      if (/^[0-9]$/.test(e.key) && E.kind === 'text' && !E.symbolsOpen && !busy && cfg.enabled) { E.typeChar(e.key); paint(); e.preventDefault(); return; }
       if (/^[0-9*#]$/.test(e.key)) { realKey(e.key); e.preventDefault(); return; }
       if (/^[A-Za-z\-/.@_+,:?]$/.test(e.key) && E.kind === 'text') { E.typeChar(e.key); paint(); e.preventDefault(); return; }
     } else if (/^[0-9*#]$/.test(e.key) || (!mask && /^[A-Za-z-]$/.test(e.key))) { press(e.key.toUpperCase()); e.preventDefault(); return; }
