@@ -126,7 +126,9 @@ api.get('/demo-links', requireRole('ADMIN'), wrap(async (req, res) => {
   if (mobile.on()) {
     const qr = url => QRCode.toDataURL(url, { margin: 1, width: 520, errorCorrectionLevel: 'M' });
     phones = { numbers: [], ussd: null };
-    for (const p of mobile.DEMO_PHONES.filter(x => sims.includes(x.msisdn))) {
+    // Mock mode: the three demo numbers. On the hackathon hub: the hub's own citizen numbers (CITIZEN_DEMO_MSISDNS).
+    const named = mobile.DEMO_PHONES.filter(x => sims.includes(x.msisdn));
+    for (const p of named.length ? named : sims.slice(0, 6).map(m => ({ msisdn: m, name: 'Citizen on the hub' }))) {
       const smart = `${base}/phone.html?${q({ msisdn: p.msisdn, email, mode: 'smart' })}`;
       const basicUrl = `${base}/phone.html?${q({ msisdn: p.msisdn, email, mode: 'basic' })}`;
       phones.numbers.push({ msisdn: p.msisdn, name: p.name, smart: { url: smart, qr: await qr(smart) }, basic: { url: basicUrl, qr: await qr(basicUrl) } });
